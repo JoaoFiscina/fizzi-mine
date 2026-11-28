@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
 import { lenhador } from '../src/mods/lenhador';
+import { replantio } from '../src/mods/replantio';
+import { arrumar } from '../src/mods/arrumar';
+import { MODS } from '../src/mods/registry';
 import { defaults, packVersion, setConst, zipAddon, zipPack, type PackOut } from '../src/mods/packs';
 const build = (v: Parameters<NonNullable<typeof lenhador.build>>[0]) => lenhador.build!(v) as PackOut[];
 
@@ -32,5 +35,22 @@ describe('mods', () => {
     expect(b[2]).toBeGreaterThan(a[2]);
     expect(c[1]).toBeGreaterThan(a[1]);
     expect(() => setConst('const X = 1;', 'Y', 2)).toThrow();
+  });
+
+  it('Replantio e Arrumar: pacote com um script, opções aplicadas, UUIDs diferentes de todos', () => {
+    for (const mod of [replantio, arrumar]) {
+      const [p] = mod.build!(defaults(mod)) as PackOut[];
+      const files = unzipSync(zipPack(p));
+      expect(Object.keys(files).sort()).toEqual(['manifest.json', 'scripts/main.js']);
+      const m = JSON.parse(strFromU8(files['manifest.json']));
+      expect(m.modules[0].entry).toBe('scripts/main.js');
+      expect(p.name).toMatch(/^Fizzi(Replantio|Arrumar)_\d\d-\d\d_\d\dh\d\d\.mcpack$/);
+    }
+    const [r] = replantio.build!({ ...defaults(replantio), COLHER_COM_CLIQUE: false, EXIGIR_SEMENTE: false }) as PackOut[];
+    const js = strFromU8(r.files['scripts/main.js']);
+    expect(js).toContain('const COLHER_COM_CLIQUE = false;');
+    expect(js).toContain('const EXIGIR_SEMENTE = false;');
+    const uuids = MODS.flatMap((mod) => (mod.id === 'holograma' ? [] : (mod.build!(defaults(mod)) as PackOut[]).map((p) => JSON.parse(strFromU8(p.files['manifest.json'])).header.uuid)));
+    expect(new Set(uuids).size).toBe(uuids.length);
   });
 });

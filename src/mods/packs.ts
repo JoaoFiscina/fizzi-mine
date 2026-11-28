@@ -68,6 +68,34 @@ export function setConst(src: string, name: string, value: number | boolean): st
   return src.replace(re, `$1${String(value)};`);
 }
 
+/**
+ * Pacote de comportamento simples: um script só (scripts/main.js), com as constantes trocadas pelas opções.
+ * O nome do arquivo e do pacote leva a data/hora, e a versão sempre sobe (o Realm troca o antigo pelo novo).
+ */
+export function scriptPack(o: {
+  file: string;
+  name: string;
+  description: string;
+  headerUuid: string;
+  scriptUuid: string;
+  script: string;
+  consts: string[];
+  values: ModValues;
+}): PackOut[] {
+  let main = o.script;
+  for (const k of o.consts) main = setConst(main, k, o.values[k]);
+  const now = new Date();
+  const version = packVersion(1, now);
+  const st = stamp(now);
+  const manifest = {
+    format_version: 2,
+    header: { name: `${o.name} · ${st.label}`, description: `${o.description} Feito no FIZZI MINE. Versão de ${st.label}.`, uuid: o.headerUuid, version, min_engine_version: [1, 21, 90] },
+    modules: [{ type: 'script', language: 'javascript', uuid: o.scriptUuid, version, entry: 'scripts/main.js' }],
+    dependencies: [{ module_name: '@minecraft/server', version: '2.0.0' }],
+  };
+  return [{ name: `${o.file}_${st.file}.mcpack`, files: { 'manifest.json': json(manifest), 'scripts/main.js': strToU8(main) } }];
+}
+
 export function defaults(mod: ModDef): ModValues {
   return Object.fromEntries(mod.options.map((o) => [o.key, o.default]));
 }
