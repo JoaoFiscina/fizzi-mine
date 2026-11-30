@@ -106,30 +106,40 @@ export function texturaBaixo(): Uint8Array {
   );
 }
 
+const PLACA = (meio: string[]) => [
+  '................',
+  '................',
+  '..oooooooooooo..',
+  '.ooddddddddddoo.',
+  '.odmmmmmmmmmmdo.',
+  ...meio,
+  '.odmmmmmmmmmmdo.',
+  '.ooddddddddddoo.',
+  '..oyyoyyoyyoyo..',
+  '..o.yo.yo.yo.o..',
+  '................',
+];
+
 /** Ícone do módulo: placa com um chip colorido no meio. */
 export function iconeModulo(m: Modulo): Uint8Array {
   return pixelArt(
-    [
-      '................',
-      '................',
-      '..oooooooooooo..',
-      '.ooddddddddddoo.',
-      '.odmmmmmmmmmmdo.',
-      '.odmkkkkkkkkmdo.',
-      '.odmkcccccckmdo.',
-      '.odmkcwwwwckmdo.',
-      '.odmkcwwwwckmdo.',
-      '.odmkcccccckmdo.',
-      '.odmkkkkkkkkmdo.',
-      '.odmmmmmmmmmmdo.',
-      '.ooddddddddddoo.',
-      '..oyyoyyoyyoyo..',
-      '..o.yo.yo.yo.o..',
-      '................',
-    ],
+    PLACA(['.odmkkkkkkkkmdo.', '.odmkcccccckmdo.', '.odmkcwwwwckmdo.', '.odmkcwwwwckmdo.', '.odmkcccccckmdo.', '.odmkkkkkkkkmdo.']),
     { ...FERRO, c: m.cor, w: m.claro },
   );
 }
+
+/** Ícone da carcaça: a placa de netherite vazia, sem chip. */
+export function iconeCarcaca(): Uint8Array {
+  return pixelArt(PLACA(['.odmkkkkkkkkmdo.', '.odmk......kmdo.', '.odmk......kmdo.', '.odmk......kmdo.', '.odmk......kmdo.', '.odmkkkkkkkkmdo.']), {
+    ...FERRO,
+    o: [30, 26, 28],
+    d: [66, 56, 60],
+    m: [98, 86, 90],
+    '.': [20, 20, 20, 0],
+  });
+}
+
+const CARCACA = 'fizzi:carcaca_modulo';
 
 // ---------- pacotes ----------
 
@@ -213,14 +223,38 @@ export function buildQuarry(values: ModValues): PackOut[] {
     'textures/item_texture.json': json({
       resource_pack_name: 'fizzi_quarry',
       texture_name: 'atlas.items',
-      texture_data: Object.fromEntries(MODULOS.map((m) => [`fizzi_modulo_${m.key}`, { textures: `textures/items/fizzi_modulo_${m.key}` }])),
+      texture_data: {
+        ...Object.fromEntries(MODULOS.map((m) => [`fizzi_modulo_${m.key}`, { textures: `textures/items/fizzi_modulo_${m.key}` }])),
+        fizzi_carcaca_modulo: { textures: 'textures/items/fizzi_carcaca_modulo' },
+      },
     }),
     'textures/blocks/fizzi_quarry_lado.png': texturaLado(),
     'textures/blocks/fizzi_quarry_topo.png': texturaTopo(),
     'textures/blocks/fizzi_quarry_baixo.png': texturaBaixo(),
     'texts/languages.json': json(['pt_BR', 'en_US']),
+    'textures/items/fizzi_carcaca_modulo.png': iconeCarcaca(),
   };
-  const lang = `tile.${BLOCO}.name=Quarry\n` + MODULOS.map((m) => `item.fizzi:modulo_${m.key}=${m.nome}`).join('\n') + '\n';
+  // carcaça: 1 netherite no meio e 8 ferros em volta rendem 4 carcaças
+  bp['items/carcaca_modulo.json'] = json({
+    format_version: '1.21.40',
+    'minecraft:item': {
+      description: { identifier: CARCACA, menu_category: { category: 'items' } },
+      components: { 'minecraft:icon': 'fizzi_carcaca_modulo', 'minecraft:max_stack_size': 64, 'minecraft:display_name': { value: 'Carcaça de módulo' } },
+    },
+  });
+  bp['recipes/carcaca_modulo.json'] = json({
+    format_version: '1.20.10',
+    'minecraft:recipe_shaped': {
+      description: { identifier: CARCACA },
+      tags: ['crafting_table'],
+      pattern: ['III', 'INI', 'III'],
+      key: { I: { item: 'minecraft:iron_ingot' }, N: { item: 'minecraft:netherite_ingot' } },
+      unlock: [{ item: 'minecraft:netherite_ingot' }],
+      result: { item: CARCACA, count: 4 },
+    },
+  });
+  const lang =
+    `tile.${BLOCO}.name=Quarry\nitem.${CARCACA}=Carcaça de módulo\n` + MODULOS.map((m) => `item.fizzi:modulo_${m.key}=${m.nome}`).join('\n') + '\n';
   rp['texts/pt_BR.lang'] = strToU8(lang);
   rp['texts/en_US.lang'] = strToU8(lang);
 
@@ -233,15 +267,15 @@ export function buildQuarry(values: ModValues): PackOut[] {
         components: { 'minecraft:icon': `fizzi_modulo_${m.key}`, 'minecraft:max_stack_size': 16, 'minecraft:display_name': { value: m.nome } },
       },
     });
-    // todo módulo leva uma barra de netherite no meio
+    // todo módulo leva uma carcaça no meio
     bp[`recipes/modulo_${m.key}.json`] = json({
       format_version: '1.20.10',
       'minecraft:recipe_shaped': {
         description: { identifier: id },
         tags: ['crafting_table'],
-        pattern: ['ABA', 'BNB', 'ABA'],
-        key: { A: { item: m.a }, B: { item: m.b }, N: { item: 'minecraft:netherite_ingot' } },
-        unlock: [{ item: 'minecraft:netherite_ingot' }],
+        pattern: ['ABA', 'BCB', 'ABA'],
+        key: { A: { item: m.a }, B: { item: m.b }, C: { item: CARCACA } },
+        unlock: [{ item: CARCACA }],
         result: { item: id },
       },
     });
@@ -258,20 +292,21 @@ export const quarry: ModDef = {
   id: 'quarry',
   icon: '⛏️',
   name: 'Fizzi Quarry',
-  description: 'Cava uma área sozinha, camada por camada, e guarda tudo num baú. Gasta carvão, e acelerar sempre tem custo.',
+  description: 'Cava para baixo ou para a frente, sozinha, e guarda tudo num baú. Só gasta carvão.',
   features: [
     'Craft: picareta de diamante no meio, 4 blocos de ferro, 2 blocos de redstone e 2 fornalhas.',
     'Encoste um baú: o carvão sai dele e os itens vão para ele. Pausa se faltar carvão ou o baú encher.',
-    'Clique na Quarry: área de até 32×32, até 150 de profundidade, direção, e “Mostrar a área” antes de ligar.',
-    'Até 10 módulos, todos com 1 netherite no meio: ⚡ velocidade (ouro + redstone; gasta mais carvão e redstone), 🍃 eficiência (ferro + lápis; economiza carvão, mais lenta), 💎 fortuna (diamante + lápis; só 1, dobra o carvão).',
+    'Para baixo (até 32×32, até 150 de fundo) ou para a frente (túnel de até 32×32, até 150 de distância), direção e “Mostrar a área” antes de ligar.',
+    'Carcaça de módulo: 1 netherite no meio e 8 ferros em volta rendem 4 carcaças.',
+    'Até 16 módulos (carcaça no meio): ⚡ velocidade (ouro + redstone; +10% de carvão), 🍃 eficiência (ferro + lápis; −20% de carvão, um pouco mais lenta), 💎 fortuna (diamante + lápis; só 1).',
     'Não quebra baús, fornalhas, spawners nem bedrock; tampa água e lava com pedregulho. Só cava com alguém por perto.',
   ],
   addon: true,
   ready: true,
   options: [
     { key: 'SEGUNDOS_POR_BLOCO', label: 'Segundos por bloco, sem módulos', type: 'number', default: 2, min: 1, max: 10 },
-    { key: 'BLOCOS_POR_CARVAO', label: 'Blocos que 1 carvão rende, sem módulos', type: 'number', default: 16, min: 2, max: 64 },
-    { key: 'MAX_MODULOS', label: 'Máximo de módulos por Quarry', type: 'number', default: 10, min: 0, max: 10 },
+    { key: 'BLOCOS_POR_CARVAO', label: 'Blocos que 1 carvão rende, sem módulos', type: 'number', default: 32, min: 2, max: 128 },
+    { key: 'MAX_MODULOS', label: 'Máximo de módulos por Quarry', type: 'number', default: 16, min: 0, max: 16 },
     { key: 'AREA_PADRAO', label: 'Tamanho da área ao colocar', type: 'number', default: 16, min: 1, max: 32 },
     { key: 'PROFUNDIDADE_PADRAO', label: 'Profundidade ao colocar', type: 'number', default: 64, min: 1, max: 150 },
     { key: 'TAMPAR_LIQUIDOS', label: 'Tampar água e lava com pedregulho do baú', type: 'boolean', default: true },

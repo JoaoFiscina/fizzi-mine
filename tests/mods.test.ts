@@ -84,10 +84,13 @@ describe('mods', () => {
     expect(bloco.components['minecraft:geometry']).toBe('minecraft:geometry.full_block');
     const receita = j(bp.files, 'recipes/quarry.json')['minecraft:recipe_shaped'];
     expect(receita.key.P).toEqual({ item: 'minecraft:diamond_pickaxe' });
+    const carc = j(bp.files, 'recipes/carcaca_modulo.json')['minecraft:recipe_shaped'];
+    expect(carc.key.N).toEqual({ item: 'minecraft:netherite_ingot' });
+    expect(carc.result).toEqual({ item: 'fizzi:carcaca_modulo', count: 4 });
     for (const k of ['velocidade', 'eficiencia', 'fortuna']) {
       const r = j(bp.files, `recipes/modulo_${k}.json`)['minecraft:recipe_shaped'];
-      expect(r.pattern[1][1]).toBe('N');
-      expect(r.key.N).toEqual({ item: 'minecraft:netherite_ingot' });
+      expect(r.pattern[1][1]).toBe('C');
+      expect(r.key.C).toEqual({ item: 'fizzi:carcaca_modulo' });
       expect([...rp.files[`textures/items/fizzi_modulo_${k}.png`].subarray(0, 4)]).toEqual([137, 80, 78, 71]);
     }
     const js = strFromU8(bp.files['scripts/main.js']);
