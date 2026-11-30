@@ -5,6 +5,7 @@ import { replantio } from '../src/mods/replantio';
 import { arrumar } from '../src/mods/arrumar';
 import { MODS } from '../src/mods/registry';
 import { mochila } from '../src/mods/mochila';
+import { quarry } from '../src/mods/quarry';
 import { defaults, packVersion, setConst, zipAddon, zipPack, type PackOut } from '../src/mods/packs';
 const build = (v: Parameters<NonNullable<typeof lenhador.build>>[0]) => lenhador.build!(v) as PackOut[];
 
@@ -74,5 +75,31 @@ describe('mods', () => {
     expect(j(bp.files, 'manifest.json').dependencies).toContainEqual({ uuid: j(rp.files, 'manifest.json').header.uuid, version: j(rp.files, 'manifest.json').header.version });
     expect([...rp.files['textures/items/fizzi_mochila_couro.png'].subarray(0, 4)]).toEqual([137, 80, 78, 71]);
     expect(Object.keys(rp.files)).toEqual(expect.arrayContaining(['entity/fizzi_bolsa_ouro.entity.json', 'models/entity/fizzi_bolsa.geo.json', 'textures/item_texture.json']));
+  });
+
+  it('Quarry: bloco com geometria, módulos com netherite no meio, opções no script, recursos', () => {
+    const [bp, rp] = quarry.build!({ ...defaults(quarry), BLOCOS_POR_CARVAO: 8, MAX_MODULOS: 4, TAMPAR_LIQUIDOS: false }) as PackOut[];
+    const j = (f: Record<string, Uint8Array>, k: string) => JSON.parse(strFromU8(f[k]));
+    const bloco = j(bp.files, 'blocks/quarry.json')['minecraft:block'];
+    expect(bloco.components['minecraft:geometry']).toBe('minecraft:geometry.full_block');
+    const receita = j(bp.files, 'recipes/quarry.json')['minecraft:recipe_shaped'];
+    expect(receita.key.P).toEqual({ item: 'minecraft:diamond_pickaxe' });
+    for (const k of ['velocidade', 'eficiencia', 'fortuna']) {
+      const r = j(bp.files, `recipes/modulo_${k}.json`)['minecraft:recipe_shaped'];
+      expect(r.pattern[1][1]).toBe('N');
+      expect(r.key.N).toEqual({ item: 'minecraft:netherite_ingot' });
+      expect([...rp.files[`textures/items/fizzi_modulo_${k}.png`].subarray(0, 4)]).toEqual([137, 80, 78, 71]);
+    }
+    const js = strFromU8(bp.files['scripts/main.js']);
+    expect(js).toContain('const BLOCOS_POR_CARVAO = 8;');
+    expect(js).toContain('const MAX_MODULOS = 4;');
+    expect(js).toContain('const TAMPAR_LIQUIDOS = false;');
+    expect(js).toContain('const AREA_MAX = 32;');
+    expect(js).toContain('const PROFUNDIDADE_MAX = 150;');
+    const m = j(bp.files, 'manifest.json');
+    expect(m.dependencies).toContainEqual({ module_name: '@minecraft/server-ui', version: '2.0.0' });
+    expect(m.dependencies).toContainEqual({ uuid: j(rp.files, 'manifest.json').header.uuid, version: j(rp.files, 'manifest.json').header.version });
+    expect(Object.keys(j(rp.files, 'textures/terrain_texture.json').texture_data)).toEqual(['fizzi_quarry_lado', 'fizzi_quarry_topo', 'fizzi_quarry_baixo']);
+    expect(quarry.addon).toBe(true);
   });
 });
