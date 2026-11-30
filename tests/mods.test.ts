@@ -64,7 +64,10 @@ describe('mods', () => {
     const dia = j(bp.files, 'recipes/mochila_diamante.json')['minecraft:recipe_shaped'];
     expect(dia.key).toEqual({ M: { item: 'minecraft:diamond' }, C: { item: 'fizzi:mochila_ouro' } });
     const size = (k: string) => j(bp.files, `entities/bolsa_${k}.json`)['minecraft:entity'].components['minecraft:inventory'].inventory_size;
-    expect([size('couro'), size('ferro'), size('ouro'), size('diamante')]).toEqual([3, 6, 9, 15]);
+    // janela de baú (27); os espaços que a mochila não tem ganham cadeado no jogo
+    expect([size('couro'), size('ferro'), size('ouro'), size('diamante')]).toEqual([27, 27, 27, 27]);
+    expect(j(bp.files, 'items/espaco_bloqueado.json')['minecraft:item'].description.menu_category.category).toBe('none');
+    expect(rp.files['textures/items/fizzi_espaco_bloqueado.png']).toBeDefined();
     const js = strFromU8(bp.files['scripts/main.js']);
     expect(js).toContain('const LENTIDAO_NIVEL = 2;');
     expect(js).toContain('const ESPACOS_DIAMANTE = 15;');

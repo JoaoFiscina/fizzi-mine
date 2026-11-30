@@ -33,6 +33,10 @@ export const NIVEIS: Nivel[] = [
   { key: 'diamante', nome: 'Mochila de diamante', material: 'minecraft:diamond', opcao: 'ESPACOS_DIAMANTE', padrao: 12, cor: { m: [64, 206, 196], l: [158, 245, 234], d: [28, 138, 132], o: [14, 58, 58], b: [255, 255, 255] } },
 ];
 
+/** Tamanho da janela (como um baú). Os espaços que a mochila não tem aparecem com cadeado. */
+const JANELA = 27;
+const BLOQUEADO = 'fizzi:espaco_bloqueado';
+
 const itemId = (n: Nivel) => `fizzi:mochila_${n.key}`;
 const bolsaId = (n: Nivel) => `fizzi:bolsa_${n.key}`;
 
@@ -60,6 +64,31 @@ const ICONE = [
 /** Ícone do item (16×16). */
 export function iconeMochila(n: Nivel): Uint8Array {
   return pixelArt(ICONE, n.cor);
+}
+
+/** Ícone do "Espaço bloqueado": cadeado num quadrado escuro (ocupa os espaços que a mochila ainda não tem). */
+export function iconeCadeado(): Uint8Array {
+  return pixelArt(
+    [
+      'gggggggggggggggg',
+      'g..............g',
+      'g..............g',
+      'g.....oooo.....g',
+      'g....o....o....g',
+      'g....o....o....g',
+      'g....o....o....g',
+      'g...oooooooo...g',
+      'g...oyyyyyyo...g',
+      'g...oyyooyyo...g',
+      'g...oyyooyyo...g',
+      'g...oyyyyyyo...g',
+      'g...oooooooo...g',
+      'g..............g',
+      'g..............g',
+      'gggggggggggggggg',
+    ],
+    { g: [70, 70, 70, 200], '.': [30, 30, 30, 150], o: [150, 150, 150], y: [200, 160, 60] },
+  );
 }
 
 /** Textura da bolsa que aparece no mundo (32×32, UV de caixa da geometria). */
@@ -97,7 +126,7 @@ export function buildMochila(values: ModValues): PackOut[] {
   const now = new Date();
   const version = packVersion(1, now);
   const st = stamp(now);
-  const espacos = (n: Nivel) => Math.max(1, Math.min(27, Math.round(Number(values[n.opcao] ?? n.padrao))));
+  const espacos = (n: Nivel) => Math.max(1, Math.min(JANELA, Math.round(Number(values[n.opcao] ?? n.padrao))));
 
   let main = mainJs;
   for (const k of ['LENTIDAO_NIVEL', 'BLOQUEAR_SHULKER']) main = setConst(main, k, values[k]);
@@ -124,7 +153,10 @@ export function buildMochila(values: ModValues): PackOut[] {
     'textures/item_texture.json': json({
       resource_pack_name: 'fizzi_mochila',
       texture_name: 'atlas.items',
-      texture_data: Object.fromEntries(NIVEIS.map((n) => [`fizzi_mochila_${n.key}`, { textures: `textures/items/fizzi_mochila_${n.key}` }])),
+      texture_data: {
+        ...Object.fromEntries(NIVEIS.map((n) => [`fizzi_mochila_${n.key}`, { textures: `textures/items/fizzi_mochila_${n.key}` }])),
+        fizzi_espaco_bloqueado: { textures: 'textures/items/fizzi_espaco_bloqueado' },
+      },
     }),
     'models/entity/fizzi_bolsa.geo.json': json({
       format_version: '1.12.0',
@@ -150,8 +182,17 @@ export function buildMochila(values: ModValues): PackOut[] {
       animations: { 'animation.fizzi.bolsa.flutuar': { loop: true, bones: { corpo: { position: [0, 'math.sin(q.life_time * 120) * 1.2', 0] } } } },
     }),
     'texts/languages.json': json(['pt_BR', 'en_US']),
+    'textures/items/fizzi_espaco_bloqueado.png': iconeCadeado(),
   };
-  const lang = NIVEIS.map((n) => `entity.${bolsaId(n)}.name=${n.nome}\nitem.${itemId(n)}=${n.nome}`).join('\n') + '\n';
+  // item com cadeado: escondido do criativo, não empilha
+  bp['items/espaco_bloqueado.json'] = json({
+    format_version: '1.21.40',
+    'minecraft:item': {
+      description: { identifier: BLOQUEADO, menu_category: { category: 'none' } },
+      components: { 'minecraft:icon': 'fizzi_espaco_bloqueado', 'minecraft:max_stack_size': 1, 'minecraft:display_name': { value: '§7🔒 Espaço bloqueado' } },
+    },
+  });
+  const lang = NIVEIS.map((n) => `entity.${bolsaId(n)}.name=${n.nome}\nitem.${itemId(n)}=${n.nome}`).join('\n') + `\nitem.${BLOQUEADO}=Espaço bloqueado\n`;
   rp['texts/pt_BR.lang'] = strToU8(lang);
   rp['texts/en_US.lang'] = strToU8(lang);
 
@@ -184,7 +225,7 @@ export function buildMochila(values: ModValues): PackOut[] {
         description: { identifier: bolsaId(n), is_spawnable: false, is_summonable: true },
         components: {
           'minecraft:type_family': { family: ['fizzi_bolsa', 'inanimate'] },
-          'minecraft:inventory': { container_type: 'minecart_chest', inventory_size: espacos(n) },
+          'minecraft:inventory': { container_type: 'minecart_chest', inventory_size: JANELA },
           'minecraft:collision_box': { width: 0.6, height: 0.7 },
           'minecraft:physics': { has_gravity: false, has_collision: false },
           'minecraft:pushable': { is_pushable: false, is_pushable_by_piston: false },
@@ -228,15 +269,16 @@ export const mochila: ModDef = {
   features: [
     'Couro (3 espaços): 8 couros em volta e um baú no meio.',
     'Ferro (6), ouro (9) e diamante (12): 8 do material em volta e a mochila anterior no meio. Os itens passam para a nova.',
-    'Botão direito com a mochila: aparece a bolsa na sua frente; toque nela para abrir. Fecha sozinha quando você se afasta.',
-    'Carregar 2 mochilas ou mais dá Lentidão. Mochila e shulker não entram dentro da mochila.',
+    'Botão direito com a mochila: aparece a bolsa na sua frente; toque nela para abrir. Fecha sozinha quando você para de olhar ou se afasta.',
+    'Os espaços que a mochila ainda não tem aparecem com cadeado.',
+    'Carregar 2 mochilas ou mais dá Lentidão V. Mochila e shulker não entram dentro da mochila.',
   ],
   addon: true,
   ready: true,
   options: [
-    { key: 'LENTIDAO_NIVEL', label: 'Lentidão com 2 mochilas ou mais (nível)', type: 'number', default: 3, min: 0, max: 5, help: '0 = sem lentidão.' },
+    { key: 'LENTIDAO_NIVEL', label: 'Lentidão com 2 mochilas ou mais (nível)', type: 'number', default: 5, min: 0, max: 7, help: '0 = sem lentidão; 5 = bem devagar; 7 = quase parado.' },
     { key: 'BLOQUEAR_SHULKER', label: 'Não deixar shulker dentro da mochila', type: 'boolean', default: true },
-    ...NIVEIS.map((n) => ({ key: n.opcao, label: `Espaços da ${n.nome.toLowerCase()}`, type: 'number' as const, default: n.padrao, min: 1, max: 27 })),
+    ...NIVEIS.map((n) => ({ key: n.opcao, label: `Espaços da ${n.nome.toLowerCase()}`, type: 'number' as const, default: n.padrao, min: 1, max: JANELA })),
   ],
   build: (values: ModValues) => buildMochila(values),
 };
