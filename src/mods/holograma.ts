@@ -363,6 +363,7 @@ export const holograma: ModDef = {
     'Estoque no bloco: guarde os itens brutos do projeto e veja quanto falta e a porcentagem que já tem.',
   ],
   options: [],
+  addon: true,
   ready: true,
   build: async () => (await buildHolograma(loadLibrary(), onlineTextures())).packs,
 };

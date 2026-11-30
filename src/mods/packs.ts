@@ -32,6 +32,8 @@ export interface ModDef {
   /** Linhas curtas do que o mod faz (aparece no cartão). */
   features: string[];
   options: ModOption[];
+  /** Tem pacote de recursos também: baixa como .mcaddon. */
+  addon?: boolean;
   /** false = aparece como "em breve". */
   ready: boolean;
   build?: (values: ModValues) => PackOut[] | Promise<PackOut[]>;

@@ -4,6 +4,7 @@ import { lenhador } from '../src/mods/lenhador';
 import { replantio } from '../src/mods/replantio';
 import { arrumar } from '../src/mods/arrumar';
 import { MODS } from '../src/mods/registry';
+import { mochila } from '../src/mods/mochila';
 import { defaults, packVersion, setConst, zipAddon, zipPack, type PackOut } from '../src/mods/packs';
 const build = (v: Parameters<NonNullable<typeof lenhador.build>>[0]) => lenhador.build!(v) as PackOut[];
 
@@ -52,5 +53,23 @@ describe('mods', () => {
     expect(js).toContain('const EXIGIR_SEMENTE = false;');
     const uuids = MODS.flatMap((mod) => (mod.id === 'holograma' ? [] : (mod.build!(defaults(mod)) as PackOut[]).map((p) => JSON.parse(strFromU8(p.files['manifest.json'])).header.uuid)));
     expect(new Set(uuids).size).toBe(uuids.length);
+  });
+
+  it('Mochila: receitas em cadeia, espaços nas bolsas, opções no script, recursos com ícones', () => {
+    const [bp, rp] = mochila.build!({ ...defaults(mochila), ESPACOS_DIAMANTE: 15, LENTIDAO_NIVEL: 2 }) as PackOut[];
+    const j = (f: Record<string, Uint8Array>, k: string) => JSON.parse(strFromU8(f[k]));
+    const couro = j(bp.files, 'recipes/mochila_couro.json')['minecraft:recipe_shaped'];
+    expect(couro.pattern).toEqual(['MMM', 'MCM', 'MMM']);
+    expect(couro.key).toEqual({ M: { item: 'minecraft:leather' }, C: { item: 'minecraft:chest' } });
+    const dia = j(bp.files, 'recipes/mochila_diamante.json')['minecraft:recipe_shaped'];
+    expect(dia.key).toEqual({ M: { item: 'minecraft:diamond' }, C: { item: 'fizzi:mochila_ouro' } });
+    const size = (k: string) => j(bp.files, `entities/bolsa_${k}.json`)['minecraft:entity'].components['minecraft:inventory'].inventory_size;
+    expect([size('couro'), size('ferro'), size('ouro'), size('diamante')]).toEqual([3, 6, 9, 15]);
+    const js = strFromU8(bp.files['scripts/main.js']);
+    expect(js).toContain('const LENTIDAO_NIVEL = 2;');
+    expect(js).toContain('const ESPACOS_DIAMANTE = 15;');
+    expect(j(bp.files, 'manifest.json').dependencies).toContainEqual({ uuid: j(rp.files, 'manifest.json').header.uuid, version: j(rp.files, 'manifest.json').header.version });
+    expect([...rp.files['textures/items/fizzi_mochila_couro.png'].subarray(0, 4)]).toEqual([137, 80, 78, 71]);
+    expect(Object.keys(rp.files)).toEqual(expect.arrayContaining(['entity/fizzi_bolsa_ouro.entity.json', 'models/entity/fizzi_bolsa.geo.json', 'textures/item_texture.json']));
   });
 });

@@ -4,6 +4,7 @@ import { lenhador } from './lenhador';
 import { holograma } from './holograma';
 import { replantio } from './replantio';
 import { arrumar } from './arrumar';
+import { mochila } from './mochila';
 import type { ModDef } from './packs';
 
-export const MODS: ModDef[] = [lenhador, replantio, arrumar, holograma];
+export const MODS: ModDef[] = [lenhador, replantio, arrumar, mochila, holograma];

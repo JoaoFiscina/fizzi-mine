@@ -93,7 +93,7 @@ export function renderMods(root: HTMLElement, download: (name: string, data: Uin
       <ul class="small">${m.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
       ${opts ? `<details class="mod-opts"><summary class="small">⚙ Opções</summary>${opts}<button type="button" class="btn small-btn" data-reset="${m.id}">Voltar ao padrão</button></details>` : ''}
       ${m.id === 'holograma' ? '<div class="holo-lib"></div>' : ''}
-      ${m.ready ? `<div class="mod-actions"><button type="button" class="btn primary" data-dl="${m.id}">⇩ Baixar ${esc(m.name)} (${m.id === 'holograma' ? '.mcaddon' : '.mcpack'})</button></div>` : ''}
+      ${m.ready ? `<div class="mod-actions"><button type="button" class="btn primary" data-dl="${m.id}">⇩ Baixar ${esc(m.name)} (${m.addon ? '.mcaddon' : '.mcpack'})</button></div>` : ''}
     </article>`;
   }).join('');
 
