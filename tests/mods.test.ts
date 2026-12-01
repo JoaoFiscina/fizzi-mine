@@ -6,6 +6,7 @@ import { arrumar } from '../src/mods/arrumar';
 import { MODS } from '../src/mods/registry';
 import { mochila } from '../src/mods/mochila';
 import { quarry } from '../src/mods/quarry';
+import { chunkloader } from '../src/mods/chunkloader';
 import { defaults, packVersion, setConst, zipAddon, zipPack, type PackOut } from '../src/mods/packs';
 const build = (v: Parameters<NonNullable<typeof lenhador.build>>[0]) => lenhador.build!(v) as PackOut[];
 
@@ -104,5 +105,28 @@ describe('mods', () => {
     expect(m.dependencies).toContainEqual({ uuid: j(rp.files, 'manifest.json').header.uuid, version: j(rp.files, 'manifest.json').header.version });
     expect(Object.keys(j(rp.files, 'textures/terrain_texture.json').texture_data)).toEqual(['fizzi_quarry_lado', 'fizzi_quarry_topo', 'fizzi_quarry_baixo']);
     expect(quarry.addon).toBe(true);
+    expect(js).toContain('"fizzi:chunk_loader",'); // a Quarry não cava o chunk loader
+  });
+
+  it('Chunk Loader: bloco, receita com diamantes e olho do Ender, opções no script, recursos', () => {
+    const [bp, rp] = chunkloader.build!({ ...defaults(chunkloader), MAX_CARREGADORES: 2 }) as PackOut[];
+    const j = (f: Record<string, Uint8Array>, k: string) => JSON.parse(strFromU8(f[k]));
+    const bloco = j(bp.files, 'blocks/chunk_loader.json')['minecraft:block'];
+    expect(bloco.description.identifier).toBe('fizzi:chunk_loader');
+    expect(bloco.components['minecraft:geometry']).toBe('minecraft:geometry.full_block');
+    const r = j(bp.files, 'recipes/chunk_loader.json')['minecraft:recipe_shaped'];
+    expect(r.pattern).toEqual(['ODO', 'DED', 'ODO']);
+    expect(r.key).toEqual({ O: { item: 'minecraft:obsidian' }, D: { item: 'minecraft:diamond' }, E: { item: 'minecraft:ender_eye' } });
+    expect(r.result).toEqual({ item: 'fizzi:chunk_loader' });
+    const js = strFromU8(bp.files['scripts/main.js']);
+    expect(js).toContain('const MAX_CARREGADORES = 2;');
+    expect(js).toContain('tickingarea add');
+    expect(js).toContain('const RAIO = 1;');
+    expect(js).not.toContain('carvão');
+    const m = j(bp.files, 'manifest.json');
+    expect(m.dependencies).toContainEqual({ module_name: '@minecraft/server-ui', version: '2.0.0' });
+    expect(m.dependencies).toContainEqual({ uuid: j(rp.files, 'manifest.json').header.uuid, version: j(rp.files, 'manifest.json').header.version });
+    for (const t of ['lado', 'topo']) expect([...rp.files[`textures/blocks/fizzi_chunk_loader_${t}.png`].subarray(0, 4)]).toEqual([137, 80, 78, 71]);
+    expect(chunkloader.addon).toBe(true);
   });
 });

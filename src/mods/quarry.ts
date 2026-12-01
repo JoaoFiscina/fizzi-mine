@@ -299,7 +299,7 @@ export const quarry: ModDef = {
     'Para baixo (até 32×32, até 150 de fundo) ou para a frente (túnel de até 32×32, até 150 de distância), direção e “Mostrar a área” antes de ligar.',
     'Carcaça de módulo: 1 netherite no meio e 8 ferros em volta rendem 4 carcaças.',
     'Até 16 módulos (carcaça no meio): ⚡ velocidade (ouro + redstone; +10% de carvão), 🍃 eficiência (ferro + lápis; −20% de carvão, um pouco mais lenta), 💎 fortuna (diamante + lápis; só 1).',
-    'Não quebra baús, fornalhas, spawners nem bedrock; tampa água e lava com pedregulho. Só cava com alguém por perto.',
+    'Não quebra baús, fornalhas, spawners nem bedrock; tampa água e lava com pedregulho. Só cava com alguém por perto ou com um Fizzi Chunk Loader.',
   ],
   addon: true,
   ready: true,
