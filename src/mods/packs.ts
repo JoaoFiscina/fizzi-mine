@@ -40,25 +40,36 @@ export interface ModDef {
 }
 
 /**
- * Versão do pacote que sempre sobe: [major, dia, minuto]. O Realm só atualiza um pacote quando a
- * versão aumenta; com isso, cada download novo substitui o anterior.
+ * Versão de cada mod (V1, V2, V3...). SUBA o número do mod sempre que ele mudar: é o que aparece no nome do pacote,
+ * no arquivo baixado e no cartão do site.
  */
-export function packVersion(major: number, now = new Date()): [number, number, number] {
-  const start = Date.UTC(2026, 0, 1);
-  const day = Math.max(0, Math.floor((now.getTime() - start) / 86_400_000));
-  const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
-  return [major, day, minute];
-}
+export const VERSOES: Record<string, number> = {
+  lenhador: 1,
+  replantio: 1,
+  arrumar: 1,
+  mochila: 1,
+  quarry: 1,
+  chunkloader: 1,
+  carregador: 1,
+  carrinho: 1,
+  holograma: 1,
+};
 
 /**
- * Data e hora do download, para pôr no nome do pacote e do arquivo: assim dá para saber, na lista do
- * Minecraft e na pasta Downloads, qual é a versão nova e quais são as antigas.
+ * Versão do manifest: [10, V, minutos desde 2026]. O Realm só troca um pacote quando a versão aumenta:
+ * - o 10 fica acima das versões antigas, que eram por data ([1 ou 2, dia, minuto]);
+ * - o V vem da tabela acima;
+ * - o último número sobe sozinho a cada download, para que baixar de novo (por exemplo, depois de mudar uma opção no
+ *   site) também substitua o pacote, mesmo sem mudar o V.
  */
-export function stamp(now = new Date()): { label: string; file: string } {
-  const p = (n: number) => String(n).padStart(2, '0');
-  const dia = `${p(now.getDate())}/${p(now.getMonth() + 1)}`;
-  const hora = `${p(now.getHours())}h${p(now.getMinutes())}`;
-  return { label: `${dia} ${hora}`, file: `${dia.replace('/', '-')}_${hora}` };
+export function packVersion(v: number, now = new Date()): [number, number, number] {
+  const minutos = Math.max(0, Math.floor((now.getTime() - Date.UTC(2026, 0, 1)) / 60_000));
+  return [10, v, minutos];
+}
+
+/** Nome da versão para o pacote e o arquivo: "V3". */
+export function stamp(v: number): { label: string; file: string; num: number } {
+  return { label: `V${v}`, file: `V${v}`, num: v };
 }
 
 export const json =(o: unknown) => strToU8(JSON.stringify(o, null, 2));
@@ -72,7 +83,7 @@ export function setConst(src: string, name: string, value: number | boolean): st
 
 /**
  * Pacote de comportamento simples: um script só (scripts/main.js), com as constantes trocadas pelas opções.
- * O nome do arquivo e do pacote leva a data/hora, e a versão sempre sobe (o Realm troca o antigo pelo novo).
+ * O nome do arquivo e do pacote leva a versão (V1, V2...), e a versão interna sempre sobe (o Realm troca o antigo pelo novo).
  */
 export function scriptPack(o: {
   file: string;
@@ -83,15 +94,16 @@ export function scriptPack(o: {
   script: string;
   consts: string[];
   values: ModValues;
+  /** Versão do mod (VERSOES). */
+  versao: number;
 }): PackOut[] {
   let main = o.script;
   for (const k of o.consts) main = setConst(main, k, o.values[k]);
-  const now = new Date();
-  const version = packVersion(1, now);
-  const st = stamp(now);
+  const version = packVersion(o.versao);
+  const st = stamp(o.versao);
   const manifest = {
     format_version: 2,
-    header: { name: `${o.name} · ${st.label}`, description: `${o.description} Feito no FIZZI MINE. Versão de ${st.label}.`, uuid: o.headerUuid, version, min_engine_version: [1, 21, 90] },
+    header: { name: `${o.name} ${st.label}`, description: `${o.description} Feito no FIZZI MINE. Versão ${st.num}.`, uuid: o.headerUuid, version, min_engine_version: [1, 21, 90] },
     modules: [{ type: 'script', language: 'javascript', uuid: o.scriptUuid, version, entry: 'scripts/main.js' }],
     dependencies: [{ module_name: '@minecraft/server', version: '2.0.0' }],
   };

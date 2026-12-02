@@ -7,6 +7,8 @@ import { arrumar } from './arrumar';
 import { mochila } from './mochila';
 import { quarry } from './quarry';
 import { chunkloader } from './chunkloader';
+import { carregador } from './carregador';
+import { carrinho } from './carrinho';
 import type { ModDef } from './packs';
 
-export const MODS: ModDef[] = [lenhador, replantio, arrumar, mochila, quarry, chunkloader, holograma];
+export const MODS: ModDef[] = [lenhador, replantio, arrumar, mochila, quarry, chunkloader, carregador, carrinho, holograma];

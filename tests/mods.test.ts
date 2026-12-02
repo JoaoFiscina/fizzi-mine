@@ -7,7 +7,9 @@ import { MODS } from '../src/mods/registry';
 import { mochila } from '../src/mods/mochila';
 import { quarry } from '../src/mods/quarry';
 import { chunkloader } from '../src/mods/chunkloader';
-import { defaults, packVersion, setConst, zipAddon, zipPack, type PackOut } from '../src/mods/packs';
+import { carregador } from '../src/mods/carregador';
+import { carrinho } from '../src/mods/carrinho';
+import { VERSOES, defaults, packVersion, setConst, zipAddon, zipPack, type PackOut } from '../src/mods/packs';
 const build = (v: Parameters<NonNullable<typeof lenhador.build>>[0]) => lenhador.build!(v) as PackOut[];
 
 describe('mods', () => {
@@ -17,7 +19,7 @@ describe('mods', () => {
     expect(Object.keys(files).sort()).toEqual(['manifest.json', 'scripts/comum.js', 'scripts/main.js', 'scripts/minerador.js']);
     const m = JSON.parse(strFromU8(files['manifest.json']));
     expect(m.header.uuid).toBe('919d6264-d809-4169-81b5-b4fbf168ff0c');
-    expect(m.header.version[0]).toBe(2); // maior que o 1.1.0 que já está no Realm
+    expect(m.header.version.slice(0, 2)).toEqual([10, VERSOES.lenhador]); // maior que as versões antigas do Realm
     expect(m.dependencies[0]).toEqual({ module_name: '@minecraft/server', version: '2.0.0' });
   });
 
@@ -29,14 +31,19 @@ describe('mods', () => {
     expect(strFromU8(p.files['scripts/minerador.js'])).toContain('const MINERADOR_ATIVO = false;');
   });
 
-  it('.mcaddon traz os .mcpack dentro; versão sempre sobe', () => {
+  it('.mcaddon traz os .mcpack dentro; nome com V1, V2...; versão interna sempre sobe', () => {
     const packs = build(defaults(lenhador));
-    expect(Object.keys(unzipSync(zipAddon(packs)))).toEqual([expect.stringMatching(/^FizziLenhador_\d\d-\d\d_\d\dh\d\d\.mcpack$/)]);
-    const a = packVersion(2, new Date('2026-11-27T10:00:00Z'));
-    const b = packVersion(2, new Date('2026-11-27T10:01:00Z'));
-    const c = packVersion(2, new Date('2026-11-28T00:00:00Z'));
-    expect(b[2]).toBeGreaterThan(a[2]);
-    expect(c[1]).toBeGreaterThan(a[1]);
+    expect(Object.keys(unzipSync(zipAddon(packs)))).toEqual([`FizziLenhador_V${VERSOES.lenhador}.mcpack`]);
+    expect(JSON.parse(strFromU8(packs[0].files['manifest.json'])).header.name).toBe(`Fizzi Lenhador V${VERSOES.lenhador}`);
+    const maior = (x: number[], y: number[]) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+    const a = packVersion(1, new Date('2026-11-27T10:00:00Z'));
+    const b = packVersion(1, new Date('2026-11-27T10:01:00Z'));
+    const c = packVersion(2, new Date('2026-11-27T09:00:00Z'));
+    expect(maior(b, a)).toBeGreaterThan(0); // baixar de novo (mesmo V) ainda substitui
+    expect(maior(c, b)).toBeGreaterThan(0); // V2 é maior que qualquer download do V1
+    // acima das versões antigas por data, que estão no Realm ([2, dia, minuto] no Lenhador)
+    expect(maior(packVersion(1, new Date('2026-12-01T00:00:00Z')), [2, 9999, 1439])).toBeGreaterThan(0);
+    expect(Object.keys(VERSOES).sort()).toEqual(MODS.map((m) => m.id).sort());
     expect(() => setConst('const X = 1;', 'Y', 2)).toThrow();
   });
 
@@ -47,7 +54,7 @@ describe('mods', () => {
       expect(Object.keys(files).sort()).toEqual(['manifest.json', 'scripts/main.js']);
       const m = JSON.parse(strFromU8(files['manifest.json']));
       expect(m.modules[0].entry).toBe('scripts/main.js');
-      expect(p.name).toMatch(/^Fizzi(Replantio|Arrumar)_\d\d-\d\d_\d\dh\d\d\.mcpack$/);
+      expect(p.name).toMatch(/^Fizzi(Replantio|Arrumar)_V\d+\.mcpack$/);
     }
     const [r] = replantio.build!({ ...defaults(replantio), COLHER_COM_CLIQUE: false, EXIGIR_SEMENTE: false }) as PackOut[];
     const js = strFromU8(r.files['scripts/main.js']);
@@ -128,5 +135,51 @@ describe('mods', () => {
     expect(m.dependencies).toContainEqual({ uuid: j(rp.files, 'manifest.json').header.uuid, version: j(rp.files, 'manifest.json').header.version });
     for (const t of ['lado', 'topo']) expect([...rp.files[`textures/blocks/fizzi_chunk_loader_${t}.png`].subarray(0, 4)]).toEqual([137, 80, 78, 71]);
     expect(chunkloader.addon).toBe(true);
+  });
+
+  it('Carregador de baú: itens com durabilidade, receita, opções no script, ícones', () => {
+    const [bp, rp] = carregador.build!({ ...defaults(carregador), USOS: 10, LENTIDAO_NIVEL: 2 }) as PackOut[];
+    const j = (f: Record<string, Uint8Array>, k: string) => JSON.parse(strFromU8(f[k]));
+    for (const k of ['carregador_bau', 'carregador_bau_cheio']) {
+      const c = j(bp.files, `items/${k}.json`)['minecraft:item'].components;
+      expect(c['minecraft:durability']).toEqual({ max_durability: 10 });
+      expect(c['minecraft:max_stack_size']).toBe(1); // propriedade dinâmica só em item que não empilha
+      expect([...rp.files[`textures/items/fizzi_${k}.png`].subarray(0, 4)]).toEqual([137, 80, 78, 71]);
+    }
+    expect(j(bp.files, 'items/carregador_bau_cheio.json')['minecraft:item'].description.menu_category.category).toBe('none');
+    const r = j(bp.files, 'recipes/carregador_bau.json')['minecraft:recipe_shaped'];
+    expect(r.key).toEqual({ L: { item: 'minecraft:leather' }, I: { item: 'minecraft:iron_ingot' }, C: { item: 'minecraft:chest' } });
+    const js = strFromU8(bp.files['scripts/main.js']);
+    expect(js).toContain('const LENTIDAO_NIVEL = 2;');
+    expect(js).toContain('Você já está carregando um baú');
+    expect(defaults(carregador).LENTIDAO_NIVEL).toBe(3);
+    expect(js).toContain('const AGACHAR_PARA_PEGAR = true;');
+    expect(js).toContain('structureManager.createFromWorld');
+    expect(carregador.addon).toBe(true);
+  });
+
+  it('Carrinho a vapor: entidade de trilho com 4 velocidades, receitas, opções no script, visual', () => {
+    const [bp, rp] = carrinho.build!({ ...defaults(carrinho), BLOCOS_POR_CARVAO: 200 }) as PackOut[];
+    const j = (f: Record<string, Uint8Array>, k: string) => JSON.parse(strFromU8(f[k]));
+    const ent = j(bp.files, 'entities/vagoneta_vapor.json')['minecraft:entity'];
+    expect(ent.description.runtime_identifier).toBe('minecraft:minecart');
+    expect(Object.values(ent.component_groups).map((g: any) => g['minecraft:rail_movement'].max_speed)).toEqual([0.6, 0.8, 1.0, 1.2]);
+    expect(ent.events['fizzi:nivel_2'].add.component_groups).toEqual(['fizzi:nivel_2']);
+    expect(ent.events['fizzi:nivel_2'].remove.component_groups).toEqual(['fizzi:nivel_0', 'fizzi:nivel_1', 'fizzi:nivel_3']);
+    expect(ent.components['minecraft:rideable'].family_types).toEqual(['player']);
+    const cal = j(bp.files, 'recipes/caldeira.json')['minecraft:recipe_shaped'];
+    expect(cal.key).toEqual({ I: { item: 'minecraft:iron_ingot' }, G: { item: 'minecraft:gold_ingot' }, C: { item: 'minecraft:coal' } });
+    expect(j(bp.files, 'recipes/carrinho_vapor.json')['minecraft:recipe_shaped'].key.M).toEqual({ item: 'minecraft:minecart' });
+    const js = strFromU8(bp.files['scripts/main.js']);
+    expect(js).toContain('const BLOCOS_POR_CARVAO = 200;');
+    expect(js).toContain('const REDUCAO_POR_CALDEIRA = 10;');
+    expect(js).toContain('const MAX_CALDEIRAS = 3;');
+    expect(js).toContain('const VELOCIDADE = [0.6, 0.8, 1.0, 1.2];'); // igual às velocidades da entidade
+    expect(j(rp.files, 'entity/vagoneta_vapor.entity.json')['minecraft:client_entity'].description.identifier).toBe('fizzi:vagoneta_vapor');
+    const cli = j(rp.files, 'entity/vagoneta_vapor.entity.json')['minecraft:client_entity'].description;
+    expect(cli.animations.move).toBe('animation.minecart.move.v1.0'); // desce o modelo até o trilho
+    expect(cli.geometry.default).toBe(j(rp.files, 'models/entity/fizzi_vagoneta_vapor.geo.json')['minecraft:geometry'][0].description.identifier);
+    for (const k of ['items/fizzi_carrinho_vapor', 'items/fizzi_caldeira', 'entity/fizzi_vagoneta_vapor']) expect([...rp.files[`textures/${k}.png`].subarray(0, 4)]).toEqual([137, 80, 78, 71]);
+    expect(carrinho.addon).toBe(true);
   });
 });

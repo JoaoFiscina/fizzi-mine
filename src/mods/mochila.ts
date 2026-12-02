@@ -5,7 +5,7 @@
 
 import { strToU8 } from 'fflate';
 import mainJs from '../../mods/mochila/scripts/main.js?raw';
-import { json, packVersion, setConst, stamp, type ModDef, type ModValues, type PackOut } from './packs';
+import { VERSOES, json, packVersion, setConst, stamp, type ModDef, type ModValues, type PackOut } from './packs';
 import { encodePng, pixelArt } from './png';
 
 const BP_UUID = 'a3fa0644-4594-45b5-993e-241e8d747800';
@@ -124,8 +124,8 @@ export function texturaBolsa(n: Nivel): Uint8Array {
 
 export function buildMochila(values: ModValues): PackOut[] {
   const now = new Date();
-  const version = packVersion(1, now);
-  const st = stamp(now);
+  const version = packVersion(VERSOES.mochila, now);
+  const st = stamp(VERSOES.mochila);
   const espacos = (n: Nivel) => Math.max(1, Math.min(JANELA, Math.round(Number(values[n.opcao] ?? n.padrao))));
 
   let main = mainJs;
@@ -135,7 +135,7 @@ export function buildMochila(values: ModValues): PackOut[] {
   const bp: Record<string, Uint8Array> = {
     'manifest.json': json({
       format_version: 2,
-      header: { name: `Fizzi Mochila · ${st.label}`, description: `Mochilas de couro, ferro, ouro e diamante. Feito no FIZZI MINE. Versão de ${st.label}.`, uuid: BP_UUID, version, min_engine_version: [1, 21, 90] },
+      header: { name: `Fizzi Mochila ${st.label}`, description: `Mochilas de couro, ferro, ouro e diamante. Feito no FIZZI MINE. Versão ${st.num}.`, uuid: BP_UUID, version, min_engine_version: [1, 21, 90] },
       modules: [
         { type: 'data', uuid: BP_DATA_UUID, version },
         { type: 'script', language: 'javascript', uuid: BP_SCRIPT_UUID, version, entry: 'scripts/main.js' },
@@ -147,7 +147,7 @@ export function buildMochila(values: ModValues): PackOut[] {
   const rp: Record<string, Uint8Array> = {
     'manifest.json': json({
       format_version: 2,
-      header: { name: `Fizzi Mochila (recursos) · ${st.label}`, description: `Texturas das mochilas. Versão de ${st.label}.`, uuid: RP_UUID, version, min_engine_version: [1, 21, 90] },
+      header: { name: `Fizzi Mochila (recursos) ${st.label}`, description: `Texturas das mochilas. Versão ${st.num}.`, uuid: RP_UUID, version, min_engine_version: [1, 21, 90] },
       modules: [{ type: 'resources', uuid: RP_MODULE_UUID, version }],
     }),
     'textures/item_texture.json': json({

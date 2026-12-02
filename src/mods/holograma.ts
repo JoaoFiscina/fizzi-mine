@@ -14,7 +14,7 @@ import { buildModel, importProject } from '../project/project';
 import { decodeProject } from '../project/share';
 import { lookFor } from '../render/blocks';
 import { toBedrock } from '../project/mcstructure';
-import { json, packVersion, stamp, type ModDef, type PackOut } from './packs';
+import { VERSOES, json, packVersion, stamp, type ModDef, type PackOut } from './packs';
 import { encodePng } from './png';
 import { onlineTextures, type TextureSource } from './bedrockTextures';
 import { buildHologramModel, type HologramModel } from './hologramModel';
@@ -233,8 +233,8 @@ export interface HologramBuild {
 /** Monta os dois pacotes (comportamento + recursos). As texturas do Bedrock vêm de `tex`. */
 export async function buildHolograma(list: GameProject[], tex: TextureSource, onProgress?: (msg: string) => void): Promise<HologramBuild> {
   const now = new Date();
-  const version = packVersion(1, now);
-  const st = stamp(now);
+  const version = packVersion(VERSOES.holograma, now);
+  const st = stamp(VERSOES.holograma);
   const models: HologramModel[] = [];
   for (const [i, p] of list.entries()) {
     onProgress?.(`Montando ${p.nome} (${i + 1} de ${list.length})…`);
@@ -290,7 +290,7 @@ export async function buildHolograma(list: GameProject[], tex: TextureSource, on
   const rpFiles: Record<string, Uint8Array> = {
     'manifest.json': json({
       format_version: 2,
-      header: { name: `Fizzi Holograma (recursos) · ${st.label}`, description: `Bloco Holograma e modelos 3D dos projetos. Versão de ${st.label}.`, uuid: RP_UUID, version, min_engine_version: [1, 21, 90] },
+      header: { name: `Fizzi Holograma (recursos) ${st.label}`, description: `Bloco Holograma e modelos 3D dos projetos. Versão ${st.num}.`, uuid: RP_UUID, version, min_engine_version: [1, 21, 90] },
       modules: [{ type: 'resources', uuid: RP_MODULE_UUID, version }],
     }),
     'blocks.json': json({ format_version: '1.21.40', 'fizzi:holograma': { sound: 'stone' } }),
@@ -320,7 +320,7 @@ export async function buildHolograma(list: GameProject[], tex: TextureSource, on
 
   const bpManifest = {
     format_version: 2,
-    header: { name: `Fizzi Holograma · ${st.label}`, description: `Bloco Holograma: projeta construções do FIZZI MINE. ${list.length} projeto(s). Versão de ${st.label}.`, uuid: BP_UUID, version, min_engine_version: [1, 21, 90] },
+    header: { name: `Fizzi Holograma ${st.label}`, description: `Bloco Holograma: projeta construções do FIZZI MINE. ${list.length} projeto(s). Versão ${st.num}.`, uuid: BP_UUID, version, min_engine_version: [1, 21, 90] },
     modules: [
       { type: 'data', uuid: BP_DATA_UUID, version },
       { type: 'script', language: 'javascript', uuid: BP_SCRIPT_UUID, version, entry: 'scripts/main.js' },

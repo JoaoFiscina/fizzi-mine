@@ -5,7 +5,7 @@
 
 import { strToU8 } from 'fflate';
 import mainJs from '../../mods/chunkloader/scripts/main.js?raw';
-import { json, packVersion, setConst, stamp, type ModDef, type ModValues, type PackOut } from './packs';
+import { VERSOES, json, packVersion, setConst, stamp, type ModDef, type ModValues, type PackOut } from './packs';
 import { pixelArt } from './png';
 
 const BP_UUID = 'cf2e817f-fcdd-4d76-8279-7605cdd00815';
@@ -85,8 +85,8 @@ const OPCOES = ['MAX_CARREGADORES'];
 
 export function buildChunkLoader(values: ModValues): PackOut[] {
   const now = new Date();
-  const version = packVersion(1, now);
-  const st = stamp(now);
+  const version = packVersion(VERSOES.chunkloader, now);
+  const st = stamp(VERSOES.chunkloader);
 
   let main = mainJs;
   for (const k of OPCOES) main = setConst(main, k, values[k]);
@@ -94,7 +94,7 @@ export function buildChunkLoader(values: ModValues): PackOut[] {
   const bp: Record<string, Uint8Array> = {
     'manifest.json': json({
       format_version: 2,
-      header: { name: `Fizzi Chunk Loader · ${st.label}`, description: `Mantém os chunks em volta funcionando com você longe. Feito no FIZZI MINE. Versão de ${st.label}.`, uuid: BP_UUID, version, min_engine_version: [1, 21, 90] },
+      header: { name: `Fizzi Chunk Loader ${st.label}`, description: `Mantém os chunks em volta funcionando com você longe. Feito no FIZZI MINE. Versão ${st.num}.`, uuid: BP_UUID, version, min_engine_version: [1, 21, 90] },
       modules: [
         { type: 'data', uuid: BP_DATA_UUID, version },
         { type: 'script', language: 'javascript', uuid: BP_SCRIPT_UUID, version, entry: 'scripts/main.js' },
@@ -147,7 +147,7 @@ export function buildChunkLoader(values: ModValues): PackOut[] {
   const rp: Record<string, Uint8Array> = {
     'manifest.json': json({
       format_version: 2,
-      header: { name: `Fizzi Chunk Loader (recursos) · ${st.label}`, description: `Texturas do Chunk Loader. Versão de ${st.label}.`, uuid: RP_UUID, version, min_engine_version: [1, 21, 90] },
+      header: { name: `Fizzi Chunk Loader (recursos) ${st.label}`, description: `Texturas do Chunk Loader. Versão ${st.num}.`, uuid: RP_UUID, version, min_engine_version: [1, 21, 90] },
       modules: [{ type: 'resources', uuid: RP_MODULE_UUID, version }],
     }),
     'blocks.json': json({ format_version: '1.21.40', [BLOCO]: { sound: 'stone' } }),

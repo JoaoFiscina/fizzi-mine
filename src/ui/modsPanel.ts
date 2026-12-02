@@ -1,7 +1,7 @@
 // Janela "🧩 Mods": cartões dos mods, opções de cada um e download (.mcpack ou .mcaddon com todos).
 
 import { MODS } from '../mods/registry';
-import { defaults, stamp, zipAddon, zipPack, type ModDef, type ModValues } from '../mods/packs';
+import { VERSOES, defaults, zipAddon, zipPack, type ModDef, type ModValues } from '../mods/packs';
 import { addToLibrary, gameProjectFromText, loadLibrary, removeFromLibrary, toGameProject, type GameProject } from '../mods/holograma';
 import type { CompiledModel } from '../blueprint/compile';
 
@@ -89,7 +89,7 @@ export function renderMods(root: HTMLElement, download: (name: string, data: Uin
       })
       .join('');
     return `<article class="mod-card${m.ready ? '' : ' soon'}">
-      <header><span class="mod-icon">${m.icon}</span><div><h3>${esc(m.name)}${m.ready ? '' : ' <span class="tag">em breve</span>'}</h3><p class="small">${esc(m.description)}</p></div></header>
+      <header><span class="mod-icon">${m.icon}</span><div><h3>${esc(m.name)}${m.ready ? ` <span class="tag">V${VERSOES[m.id] ?? 1}</span>` : ' <span class="tag">em breve</span>'}</h3><p class="small">${esc(m.description)}</p></div></header>
       <ul class="small">${m.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
       ${opts ? `<details class="mod-opts"><summary class="small">⚙ Opções</summary>${opts}<button type="button" class="btn small-btn" data-reset="${m.id}">Voltar ao padrão</button></details>` : ''}
       ${m.id === 'holograma' ? '<div class="holo-lib"></div>' : ''}
@@ -150,7 +150,7 @@ export function renderMods(root: HTMLElement, download: (name: string, data: Uin
       try {
         ctx.toast('Montando os mods (baixando texturas)…');
         const packs = (await Promise.all(MODS.filter((m) => m.ready && m.build).map((m) => m.build!(values(m))))).flat();
-        download(`FizziMine-mods_${stamp().file}.mcaddon`, zipAddon(packs));
+        download('FizziMine-mods.mcaddon', zipAddon(packs));
       } catch (err) {
         ctx.toast(`Não consegui montar os mods: ${(err as Error).message}`);
       }

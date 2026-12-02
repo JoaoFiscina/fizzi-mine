@@ -2,7 +2,7 @@
 // O código do jogo fica em mods/replantio/scripts/main.js.
 
 import mainJs from '../../mods/replantio/scripts/main.js?raw';
-import { scriptPack, type ModDef, type ModValues } from './packs';
+import { VERSOES, scriptPack, type ModDef, type ModValues } from './packs';
 
 const CONSTS = ['COLHER_COM_CLIQUE', 'EXIGIR_SEMENTE', 'PROTEGER_VERDES', 'AGACHAR_DESATIVA'];
 
@@ -26,6 +26,7 @@ export const replantio: ModDef = {
   ],
   build: (values: ModValues) =>
     scriptPack({
+      versao: VERSOES.replantio,
       file: 'FizziReplantio',
       name: 'Fizzi Replantio',
       description: 'Colha com o botão direito ou quebrando: a plantação madura é replantada sozinha.',

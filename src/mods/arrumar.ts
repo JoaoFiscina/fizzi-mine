@@ -2,7 +2,7 @@
 // O código do jogo fica em mods/arrumar/scripts/main.js.
 
 import mainJs from '../../mods/arrumar/scripts/main.js?raw';
-import { scriptPack, type ModDef, type ModValues } from './packs';
+import { VERSOES, scriptPack, type ModDef, type ModValues } from './packs';
 
 export const arrumar: ModDef = {
   id: 'arrumar',
@@ -21,6 +21,7 @@ export const arrumar: ModDef = {
   ],
   build: (values: ModValues) =>
     scriptPack({
+      versao: VERSOES.arrumar,
       file: 'FizziArrumar',
       name: 'Fizzi Arrumar',
       description: 'Agachado + graveto: arruma baús e o seu inventário.',
