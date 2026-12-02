@@ -58,15 +58,16 @@ export const VERSOES: Record<string, number> = {
 };
 
 /**
- * Versão do manifest: [10, V, minutos desde 2026]. O Realm só troca um pacote quando a versão aumenta:
- * - o 10 fica acima das versões antigas, que eram por data ([1 ou 2, dia, minuto]);
- * - o V vem da tabela acima;
- * - o último número sobe sozinho a cada download, para que baixar de novo (por exemplo, depois de mudar uma opção no
- *   site) também substitua o pacote, mesmo sem mudar o V.
+ * Versão do manifest: [10 + V, dia, minuto do dia]. O Realm só troca um pacote quando a versão aumenta:
+ * - 10 + V fica acima das versões antigas por data ([1 ou 2, dia, minuto]) e sobe junto com o V da tabela acima;
+ * - dia (contado desde 1º/jan/2026) e minuto sobem sozinhos a cada download, para que baixar de novo (por exemplo,
+ *   depois de mudar uma opção no site) também substitua o pacote, mesmo sem mudar o V.
+ * O Minecraft só aceita números até 65535 em cada parte da versão: acima disso ele não consegue ler o pacote e mostra
+ * "Falha ao importar 'Nome de pacote desconhecido'".
  */
 export function packVersion(v: number, now = new Date()): [number, number, number] {
-  const minutos = Math.max(0, Math.floor((now.getTime() - Date.UTC(2026, 0, 1)) / 60_000));
-  return [10, v, minutos];
+  const dia = Math.max(1, Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2026, 0, 1)) / 86_400_000) + 1);
+  return [10 + v, Math.min(dia, 65535), now.getHours() * 60 + now.getMinutes()];
 }
 
 /** Nome da versão para o pacote e o arquivo: "V3". */

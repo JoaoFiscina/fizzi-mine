@@ -20,7 +20,7 @@ describe('mods', () => {
     expect(Object.keys(files).sort()).toEqual(['manifest.json', 'scripts/comum.js', 'scripts/main.js', 'scripts/minerador.js']);
     const m = JSON.parse(strFromU8(files['manifest.json']));
     expect(m.header.uuid).toBe('919d6264-d809-4169-81b5-b4fbf168ff0c');
-    expect(m.header.version.slice(0, 2)).toEqual([10, VERSOES.lenhador]); // maior que as versões antigas do Realm
+    expect(m.header.version[0]).toBe(10 + VERSOES.lenhador); // maior que as versões antigas do Realm
     expect(m.dependencies[0]).toEqual({ module_name: '@minecraft/server', version: '2.0.0' });
   });
 
@@ -44,6 +44,11 @@ describe('mods', () => {
     expect(maior(c, b)).toBeGreaterThan(0); // V2 é maior que qualquer download do V1
     // acima das versões antigas por data, que estão no Realm ([2, dia, minuto] no Lenhador)
     expect(maior(packVersion(1, new Date('2026-12-01T00:00:00Z')), [2, 9999, 1439])).toBeGreaterThan(0);
+    // o Minecraft só lê versões com cada número até 65535 (senão: "Nome de pacote desconhecido")
+    for (const d of [new Date('2026-12-02T23:59:00'), new Date('2030-06-01T12:00:00')])
+      for (const n of packVersion(9, d)) expect(n).toBeLessThanOrEqual(65535);
+    expect(maior(packVersion(1, new Date('2026-12-03T00:00:00')), packVersion(1, new Date('2026-12-02T23:59:00')))).toBeGreaterThan(0);
+    expect(maior(packVersion(1, new Date('2027-01-01T00:00:00')), packVersion(1, new Date('2026-12-31T23:59:00')))).toBeGreaterThan(0);
     expect(Object.keys(VERSOES).sort()).toEqual(MODS.map((m) => m.id).sort());
     expect(() => setConst('const X = 1;', 'Y', 2)).toThrow();
   });
@@ -220,5 +225,22 @@ describe('mods', () => {
     expect(strFromU8(mb.files['scripts/main.js'])).toContain('"fizzi:carregador_bau_cheio"');
     const [cb] = carregador.build!(defaults(carregador)) as PackOut[];
     expect(strFromU8(cb.files['scripts/main.js'])).toContain('temBauDentro');
+  });
+
+  it('todo manifest tem versões que o Minecraft consegue ler (cada número até 65535)', async () => {
+    const nums: number[] = [];
+    for (const m of MODS.filter((x) => x.ready && x.build)) {
+      for (const p of await m.build!(defaults(m))) {
+        const man = JSON.parse(strFromU8(p.files['manifest.json']));
+        const vs = [man.header.version, man.header.min_engine_version, ...man.modules.map((x: { version: unknown }) => x.version), ...(man.dependencies ?? []).map((x: { version: unknown }) => x.version)];
+        for (const v of vs) if (Array.isArray(v)) nums.push(...v);
+      }
+    }
+    expect(nums.length).toBeGreaterThan(50);
+    for (const n of nums) {
+      expect(Number.isInteger(n)).toBe(true);
+      expect(n).toBeGreaterThanOrEqual(0);
+      expect(n).toBeLessThanOrEqual(65535);
+    }
   });
 });
