@@ -10,7 +10,7 @@ import { world, system } from "@minecraft/server";
 // ---------------------------------------------------------------------
 
 /** Antes de arrumar, manda para o baú os itens do seu inventário que o baú já tem (a barra de atalho fica). */
-const DEPOSITAR_IGUAIS = true;
+const DEPOSITAR_IGUAIS = false;
 
 /** Agachado, usar o graveto no ar arruma o seu próprio inventário (a barra de atalho fica como está). */
 const ARRUMAR_MEU_INVENTARIO = true;

@@ -9,6 +9,7 @@ import { quarry } from '../src/mods/quarry';
 import { chunkloader } from '../src/mods/chunkloader';
 import { carregador } from '../src/mods/carregador';
 import { carrinho } from '../src/mods/carrinho';
+import { dadosDoGuia } from '../src/mods/guia';
 import { VERSOES, defaults, packVersion, setConst, zipAddon, zipPack, type PackOut } from '../src/mods/packs';
 const build = (v: Parameters<NonNullable<typeof lenhador.build>>[0]) => lenhador.build!(v) as PackOut[];
 
@@ -181,5 +182,43 @@ describe('mods', () => {
     expect(cli.geometry.default).toBe(j(rp.files, 'models/entity/fizzi_vagoneta_vapor.geo.json')['minecraft:geometry'][0].description.identifier);
     for (const k of ['items/fizzi_carrinho_vapor', 'items/fizzi_caldeira', 'entity/fizzi_vagoneta_vapor']) expect([...rp.files[`textures/${k}.png`].subarray(0, 4)]).toEqual([137, 80, 78, 71]);
     expect(carrinho.addon).toBe(true);
+  });
+
+  it('Guia: fala de todos os outros mods, crafts com nomes de verdade, livro + bancada', () => {
+    const guia = MODS.find((m) => m.id === 'guia')!;
+    const [bp, rp] = guia.build!({ ...defaults(guia), DAR_AO_ENTRAR: false }) as PackOut[];
+    const j = (f: Record<string, Uint8Array>, k: string) => JSON.parse(strFromU8(f[k]));
+    const js = strFromU8(bp.files['scripts/main.js']);
+    expect(js).toContain('const DAR_AO_ENTRAR = false;');
+    expect(js).not.toContain('const GUIA = [];');
+    const dados = dadosDoGuia(MODS.filter((m) => m.id !== 'guia'));
+    expect(dados.map((e) => e.nome)).toEqual(MODS.filter((m) => m.id !== 'guia').map((m) => m.name));
+    const quarry = dados.find((e) => e.nome === 'Fizzi Quarry')!;
+    expect(quarry.crafts[0]).toEqual({
+      resultado: 'Quarry',
+      quantidade: 1,
+      grade: ['IRI', 'FPF', 'IRI'],
+      legenda: [['I', 'Bloco de ferro'], ['R', 'Bloco de redstone'], ['F', 'Fornalha'], ['P', 'Picareta de diamante']],
+    });
+    expect(quarry.crafts.find((c) => c.resultado === 'Carcaça de módulo')?.quantidade).toBe(4);
+    expect(quarry.usar.some((l) => /^craft/i.test(l))).toBe(false); // o craft vai desenhado na grade
+    // nenhum item ficou com o id cru no lugar do nome
+    for (const e of dados) for (const c of e.crafts) for (const [, nome] of c.legenda) expect(nome).not.toMatch(/[:_]/);
+    expect(dados.find((e) => e.nome === 'Fizzi Holograma')!.crafts).toHaveLength(1);
+    const r = j(bp.files, 'recipes/guia.json')['minecraft:recipe_shapeless'];
+    expect(r.ingredients).toEqual([{ item: 'minecraft:book' }, { item: 'minecraft:crafting_table' }]);
+    expect([...rp.files['textures/items/fizzi_guia.png'].subarray(0, 4)]).toEqual([137, 80, 78, 71]);
+    expect(guia.addon).toBe(true);
+  });
+
+
+  it('Revisão: Arrumar não mexe no inventário por padrão; baú cheio não entra na mochila nem em outro baú', () => {
+    expect(defaults(arrumar).DEPOSITAR_IGUAIS).toBe(false);
+    const [a] = arrumar.build!(defaults(arrumar)) as PackOut[];
+    expect(strFromU8(a.files['scripts/main.js'])).toContain('const DEPOSITAR_IGUAIS = false;');
+    const [mb] = mochila.build!(defaults(mochila)) as PackOut[];
+    expect(strFromU8(mb.files['scripts/main.js'])).toContain('"fizzi:carregador_bau_cheio"');
+    const [cb] = carregador.build!(defaults(carregador)) as PackOut[];
+    expect(strFromU8(cb.files['scripts/main.js'])).toContain('temBauDentro');
   });
 });

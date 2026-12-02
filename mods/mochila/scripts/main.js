@@ -83,8 +83,13 @@ function tocar(dim, som, onde) {
   }
 }
 
-/** Item que não pode ir para dentro da mochila. @param {ItemStack} it */
-const proibido = (it) => it.typeId in TIPOS || (BLOQUEAR_SHULKER && it.typeId.endsWith("shulker_box"));
+/**
+ * Item que não pode ir para dentro da mochila. O baú cheio do Fizzi Carregador de Baú também não entra (senão daria
+ * para levar vários baús sem a lentidão).
+ * @param {ItemStack} it
+ */
+const proibido = (it) =>
+  it.typeId in TIPOS || it.typeId === "fizzi:carregador_bau_cheio" || (BLOQUEAR_SHULKER && it.typeId.endsWith("shulker_box"));
 
 /** @param {ItemStack} it @returns {string | undefined} */
 function idDe(it) {

@@ -181,7 +181,7 @@ const block = {
   },
 };
 
-const recipe = {
+export const RECEITA_HOLOGRAMA = {
   format_version: '1.20.10',
   'minecraft:recipe_shaped': {
     description: { identifier: 'fizzi:holograma' },
@@ -339,7 +339,7 @@ export async function buildHolograma(list: GameProject[], tex: TextureSource, on
         files: {
           'manifest.json': json(bpManifest),
           'blocks/holograma.json': json(block),
-          'recipes/holograma.json': json(recipe),
+          'recipes/holograma.json': json(RECEITA_HOLOGRAMA),
           'entities/fizzi_projecao.json': json(entityBehavior(list.length, maxLayers)),
           'scripts/main.js': strToU8(mainJs),
           'scripts/projetos.js': strToU8(projetosJs),

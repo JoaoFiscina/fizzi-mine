@@ -11,12 +11,12 @@ export const arrumar: ModDef = {
   description: 'Arruma baús e o seu inventário com um graveto.',
   features: [
     'Agachado, clique com um graveto num baú, barril ou shulker: junta as pilhas e ordena por tipo.',
-    'Antes de arrumar, manda para o baú o que ele já tem e você está carregando (a barra de atalho fica).',
+    'Só arruma o baú: não mexe no seu inventário. (Opcional no site: guardar no baú o que ele já tem.)',
     'Agachado, use o graveto no ar: arruma o seu inventário (a barra de atalho fica como está).',
   ],
   ready: true,
   options: [
-    { key: 'DEPOSITAR_IGUAIS', label: 'Guardar no baú os itens que ele já tem', type: 'boolean', default: true },
+    { key: 'DEPOSITAR_IGUAIS', label: 'Guardar no baú os itens que ele já tem', type: 'boolean', default: false, help: 'Desligado = só arruma o baú, sem mexer no seu inventário.' },
     { key: 'ARRUMAR_MEU_INVENTARIO', label: 'Graveto no ar arruma o meu inventário', type: 'boolean', default: true },
   ],
   build: (values: ModValues) =>

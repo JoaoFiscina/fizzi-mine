@@ -1,7 +1,7 @@
 // Janela "🧩 Mods": cartões dos mods, opções de cada um e download (.mcpack ou .mcaddon com todos).
 
 import { MODS } from '../mods/registry';
-import { VERSOES, defaults, zipAddon, zipPack, type ModDef, type ModValues } from '../mods/packs';
+import { VERSOES, defaults, zipAddon, zipPack, type ModDef, type ModValues, type PackOut } from '../mods/packs';
 import { addToLibrary, gameProjectFromText, loadLibrary, removeFromLibrary, toGameProject, type GameProject } from '../mods/holograma';
 import type { CompiledModel } from '../blueprint/compile';
 
@@ -147,10 +147,24 @@ export function renderMods(root: HTMLElement, download: (name: string, data: Uin
   return {
     /** Todos os mods prontos num .mcaddon só. */
     async downloadAll() {
+      // cada mod é montado sozinho: se um falhar (o Holograma baixa texturas da internet), os outros vêm mesmo assim
+      ctx.toast('Montando todos os mods…');
+      const packs: PackOut[] = [];
+      const falharam: string[] = [];
+      for (const m of MODS.filter((x) => x.ready && x.build)) {
+        try {
+          packs.push(...(await m.build!(values(m))));
+        } catch {
+          falharam.push(m.name);
+        }
+      }
+      if (!packs.length) {
+        ctx.toast('Não consegui montar os mods. Tente baixar um por um.');
+        return;
+      }
       try {
-        ctx.toast('Montando os mods (baixando texturas)…');
-        const packs = (await Promise.all(MODS.filter((m) => m.ready && m.build).map((m) => m.build!(values(m))))).flat();
-        download('FizziMine-mods.mcaddon', zipAddon(packs));
+        download('FizziMine-todos-os-mods.mcaddon', zipAddon(packs));
+        ctx.toast(falharam.length ? `Baixado sem: ${falharam.join(', ')} (baixe separado).` : `Baixados ${packs.length} pacotes: abra o arquivo para instalar todos.`);
       } catch (err) {
         ctx.toast(`Não consegui montar os mods: ${(err as Error).message}`);
       }

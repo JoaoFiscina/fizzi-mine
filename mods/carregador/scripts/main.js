@@ -120,10 +120,21 @@ function pegar(p, b, item) {
   const min = { x: Math.min(...blocos.map((k) => k.x)), y: b.y, z: Math.min(...blocos.map((k) => k.z)) };
   const max = { x: Math.max(...blocos.map((k) => k.x)), y: b.y, z: Math.max(...blocos.map((k) => k.z)) };
   let pilhas = 0;
+  let temBauDentro = false;
   for (const k of blocos) {
     const c = containerDe(k);
     if (!c) continue;
-    for (let s = 0; s < c.size; s++) if (c.getItem(s)) pilhas++;
+    for (let s = 0; s < c.size; s++) {
+      const it = c.getItem(s);
+      if (!it) continue;
+      pilhas++;
+      if (it.typeId === CHEIO) temBauDentro = true;
+    }
+  }
+  // baú dentro de baú: daria para levar vários de uma vez
+  if (temBauDentro) {
+    p.onScreenDisplay.setActionBar("§cEste baú tem outro baú guardado (carregador cheio) dentro. Tire antes de pegar.");
+    return;
   }
   if (outra) pilhas = Math.ceil(pilhas / 2); // as duas metades mostram o mesmo inventário de 54
 
