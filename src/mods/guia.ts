@@ -28,6 +28,8 @@ const ICONES: Record<string, string> = {
   chunkloader: 'textures/items/ender_eye',
   carregador: 'textures/blocks/chest_front',
   carrinho: 'textures/items/minecart_normal',
+  tocha: 'textures/blocks/torch_on',
+  teleportador: 'textures/items/ender_pearl',
   holograma: 'textures/blocks/glass',
 };
 
@@ -48,6 +50,8 @@ const NOMES: Record<string, string> = {
   obsidian: 'Obsidiana',
   crafting_table: 'Bancada de trabalho',
   book: 'Livro',
+  copper_ingot: 'Barra de cobre',
+  ender_pearl: 'Pérola do Ender',
 };
 
 interface Craft {

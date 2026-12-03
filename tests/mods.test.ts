@@ -9,6 +9,8 @@ import { quarry } from '../src/mods/quarry';
 import { chunkloader } from '../src/mods/chunkloader';
 import { carregador } from '../src/mods/carregador';
 import { carrinho } from '../src/mods/carrinho';
+import { tocha } from '../src/mods/tocha';
+import { teleportador } from '../src/mods/teleportador';
 import { dadosDoGuia } from '../src/mods/guia';
 import { VERSOES, defaults, packVersion, setConst, zipAddon, zipPack, type PackOut } from '../src/mods/packs';
 const build = (v: Parameters<NonNullable<typeof lenhador.build>>[0]) => lenhador.build!(v) as PackOut[];
@@ -242,5 +244,55 @@ describe('mods', () => {
       expect(n).toBeGreaterThanOrEqual(0);
       expect(n).toBeLessThanOrEqual(65535);
     }
+  });
+
+  const png16 = (d: Uint8Array) => {
+    const dv = new DataView(d.buffer, d.byteOffset, d.byteLength);
+    return [dv.getUint32(16), dv.getUint32(20)];
+  };
+
+  it('Tocha: bloco no chão ou na parede, item com ícone que coloca o bloco, receita que dá 2, luzes no script', () => {
+    const [bp, rp] = tocha.build!({ ...defaults(tocha), ALCANCE: 52 }) as PackOut[];
+    const j = (f: Record<string, Uint8Array>, k: string) => JSON.parse(strFromU8(f[k]));
+    const bloco = j(bp.files, 'blocks/tocha.json')['minecraft:block'];
+    expect(bloco.description.identifier).toBe('fizzi:tocha');
+    expect(bloco.description.traits['minecraft:placement_position'].enabled_states).toEqual(['minecraft:block_face']);
+    expect(bloco.components['minecraft:light_emission']).toBe(15);
+    expect(bloco.components['minecraft:placement_filter'].conditions[0].allowed_faces).toEqual(['up', 'side']);
+    const geos = j(rp.files, 'models/blocks/fizzi_tocha.geo.json')['minecraft:geometry'].map((g: { description: { identifier: string } }) => g.description.identifier);
+    expect(geos).toEqual(['geometry.fizzi_tocha', 'geometry.fizzi_tocha_parede']);
+    expect(bloco.components['minecraft:geometry']).toBe(geos[0]);
+    expect(bloco.permutations[0].components['minecraft:geometry']).toBe(geos[1]);
+    const item = j(bp.files, 'items/tocha.json')['minecraft:item'];
+    expect(item.components['minecraft:block_placer']).toEqual({ block: 'fizzi:tocha', replace_block_item: true });
+    expect(j(rp.files, 'textures/item_texture.json').texture_data[item.components['minecraft:icon']]).toBeTruthy();
+    const r = j(bp.files, 'recipes/tocha.json')['minecraft:recipe_shaped'];
+    expect(r.pattern).toEqual(['G', 'T', 'C']);
+    expect(r.result).toEqual({ item: 'fizzi:tocha', count: 2 });
+    const js = strFromU8(bp.files['scripts/main.js']);
+    expect(js).toContain('const ALCANCE = 52;');
+    expect(js).toContain('minecraft:light_block_15');
+    for (const f of ['textures/blocks/fizzi_tocha.png', 'textures/items/fizzi_tocha.png']) expect(png16(rp.files[f])).toEqual([16, 16]);
+  });
+
+  it('Teleportador: bloco, receita com pérola e olho do Ender, fuel por pérola no script, menu e animação', () => {
+    const [bp, rp] = teleportador.build!({ ...defaults(teleportador), ENDER_FUEL_POR_PEROLA: 300 }) as PackOut[];
+    const j = (f: Record<string, Uint8Array>, k: string) => JSON.parse(strFromU8(f[k]));
+    expect(j(bp.files, 'blocks/teleportador.json')['minecraft:block'].description.identifier).toBe('fizzi:teleportador');
+    const r = j(bp.files, 'recipes/teleportador.json')['minecraft:recipe_shaped'];
+    expect(r.pattern).toEqual(['OPO', 'IEI', 'OOO']);
+    expect(r.key.P).toEqual({ item: 'minecraft:ender_pearl' });
+    expect(r.key.E).toEqual({ item: 'minecraft:ender_eye' });
+    const js = strFromU8(bp.files['scripts/main.js']);
+    expect(js).toContain('const ENDER_FUEL_POR_PEROLA = 300;');
+    expect(js).toContain('const ESPERA_SEGUNDOS = 3;');
+    expect(js).toContain('ActionFormData');
+    expect(defaults(teleportador).ENDER_FUEL_POR_PEROLA).toBe(250);
+    const m = j(bp.files, 'manifest.json');
+    expect(m.dependencies).toContainEqual({ uuid: j(rp.files, 'manifest.json').header.uuid, version: j(rp.files, 'manifest.json').header.version });
+    for (const t of ['lado', 'topo']) expect(png16(rp.files[`textures/blocks/fizzi_teleportador_${t}.png`])).toEqual([16, 16]);
+    // a Quarry não cava o teleportador (perderia o fuel)
+    const [qb] = quarry.build!(defaults(quarry)) as PackOut[];
+    expect(strFromU8(qb.files['scripts/main.js'])).toContain('"fizzi:teleportador"');
   });
 });

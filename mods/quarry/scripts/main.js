@@ -60,6 +60,7 @@ const caiu = (/** @type {string} */ id) => CAEM.has(id) || id.endsWith("concrete
 const PROTEGIDOS = new Set([
   BLOCO,
   "minecraft:bedrock",
+  "fizzi:teleportador",
   "minecraft:barrier",
   "minecraft:mob_spawner",
   "minecraft:trial_spawner",
