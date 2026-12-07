@@ -147,7 +147,7 @@ export function buildTocha(values: ModValues): PackOut[] {
     }),
     'scripts/main.js': strToU8(main),
     'blocks/tocha.json': json({
-      format_version: '1.21.80',
+      format_version: '1.21.90',
       'minecraft:block': {
         description: {
           identifier: TOCHA,
@@ -164,6 +164,8 @@ export function buildTocha(values: ModValues): PackOut[] {
           'minecraft:destructible_by_mining': { seconds_to_destroy: 0 },
           // só no chão ou na parede (como a tocha comum); cai sozinha se tirarem o bloco de apoio
           'minecraft:placement_filter': { conditions: [{ allowed_faces: ['up', 'side'] }] },
+          // avisa o script quando a tocha é colocada (de qualquer jeito) para acender as luzes em volta
+          'fizzi:tocha_luz': {},
         },
         permutations: [
           {
@@ -247,12 +249,12 @@ export const tocha: ModDef = {
   description: 'Tocha que ilumina uma área muito maior que a comum: uma só segura os monstros longe de um pedaço grande da mina ou da base.',
   features: [
     'Craft: pó de pedra luminosa em cima, tocha no meio e barra de cobre embaixo (sai 2).',
-    'Ilumina até 40 blocos em volta (uma tocha comum: uns 13; dá para mudar nas opções), com luzes invisíveis espalhadas onde tem ar.',
+    'Ilumina até 50 blocos em volta (uma tocha comum: uns 13; dá para mudar nas opções), com luzes invisíveis espalhadas onde tem ar. Ao colocar, aparece quantas luzes acendeu.',
     'Vai no chão ou na parede, como a tocha comum. Quebrou, as luzes somem junto.',
     'Dá para construir por cima das luzes invisíveis normalmente.',
   ],
   addon: true,
   ready: true,
-  options: [{ key: 'ALCANCE', label: 'Até onde ilumina (blocos)', type: 'number', default: 40, min: 16, max: 64, help: 'Quanto maior, mais luzes invisíveis por tocha.' }],
+  options: [{ key: 'ALCANCE', label: 'Até onde ilumina (blocos)', type: 'number', default: 50, min: 16, max: 80, help: 'Quanto maior, mais luzes invisíveis por tocha.' }],
   build: (values: ModValues) => buildTocha(values),
 };

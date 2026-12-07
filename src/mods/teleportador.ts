@@ -162,9 +162,9 @@ export const teleportador: ModDef = {
   description: 'Dois teleportadores ligados em par: clique, escolha "Teleportar" e vá para o outro, gastando Ender Fuel.',
   features: [
     'Craft: pérola do Ender em cima, olho do Ender no meio com barras de ferro dos lados, obsidiana em volta. Precisa de 2 para o par.',
-    'Ligar: clique num → "Ligar com outro" → clique no outro (mesma dimensão).',
+    'Ligar: clique num → "Ligar com outro" → vá até o outro sem pressa (pode ser longe) → clique nele → "Ligar com ...". Mesma dimensão.',
     'Viajar: clique → "Teleportar". São 3 segundos de animação (fique parado) e você aparece em cima do outro.',
-    'Combustível: clique com uma pérola do Ender e ela vira 250 de Ender Fuel (ou "Colocar todas as pérolas"). Cada viagem gasta 1 de fuel por bloco de distância. O tanque não tem limite.',
+    'Combustível: clique com uma pérola do Ender e ela vira 250 de Ender Fuel (ou "Colocar todas as pérolas"). O fuel é do par: serve para ir e voltar. Cada viagem gasta 1 de fuel por bloco de distância. O tanque não tem limite.',
     'Dá para dar nome (Casa, Mina…). Quebrar devolve as pérolas inteiras do tanque.',
   ],
   addon: true,

@@ -2,10 +2,11 @@
 // (Bedrock, só API estável; funciona no Realm).
 //
 // Combustível: clique no teleportador com uma pérola do Ender e ela vira ENDER_FUEL_POR_PEROLA de Ender Fuel. Cada
-// viagem gasta 1 de fuel por bloco de distância até o outro, tirado do teleportador de onde você sai. O tanque não tem
-// limite. Só funciona na mesma dimensão.
+// viagem gasta 1 de fuel por bloco de distância. O fuel é do PAR: o que estiver em qualquer um dos dois serve para ir e
+// para voltar. O tanque não tem limite. Só funciona na mesma dimensão.
 //
-// Ligar: clique num teleportador → "Ligar com outro" → clique no outro.
+// Ligar: clique num teleportador → "Ligar com outro" → vá até o outro (sem pressa, pode ser longe) → clique nele →
+// "Ligar com ...".
 // Viajar: clique → "Teleportar": 3 segundos de animação (fique parado) e pronto.
 // Quebrar devolve as pérolas inteiras que estavam no tanque.
 
@@ -83,6 +84,19 @@ function apagar(t) {
 const nomeDe = (/** @type {Tp} */ t) => t.nome || `${t.x}, ${t.y}, ${t.z}`;
 /** Distância em blocos (arredondada para cima). @param {Tp} a @param {Tp} b */
 const distancia = (a, b) => Math.ceil(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+/** Fuel do par (os dois teleportadores somados). @param {Tp} t */
+const tanque = (t) => t.fuel + (tps.get(t.par)?.fuel ?? 0);
+/** Gasta do par: primeiro do teleportador de saída, o resto do outro. @param {Tp} t @param {number} n */
+function gastar(t, n) {
+  const daqui = Math.min(t.fuel, n);
+  t.fuel -= daqui;
+  salvar(t);
+  const outro = tps.get(t.par);
+  if (outro && n > daqui) {
+    outro.fuel = Math.max(0, outro.fuel - (n - daqui));
+    salvar(outro);
+  }
+}
 const perolas = (/** @type {number} */ fuel) => (fuel / ENDER_FUEL_POR_PEROLA).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
 // ---------------------------------------------------------------------
@@ -126,15 +140,20 @@ function abastecer(p, t, n) {
   t.fuel += tirou * ENDER_FUEL_POR_PEROLA;
   salvar(t);
   p.playSound("random.orb");
-  p.onScreenDisplay.setActionBar(`§d+${tirou * ENDER_FUEL_POR_PEROLA} Ender Fuel §7(tanque: ${t.fuel}, ≈ ${perolas(t.fuel)} pérolas)`);
+  p.onScreenDisplay.setActionBar(`§d+${tirou * ENDER_FUEL_POR_PEROLA} Ender Fuel §7(tanque do par: ${tanque(t)}, ≈ ${perolas(tanque(t))} pérolas)`);
 }
 
 // ---------------------------------------------------------------------
 // LIGAR EM PAR
 // ---------------------------------------------------------------------
 
-/** Quem está ligando: jogador → teleportador de onde começou. @type {Map<string, { k: string, ate: number }>} */
-const ligando = new Map();
+/** Ligação pendente (sem prazo, fica guardada no jogador até ligar ou cancelar). */
+const LIGANDO = "fizzi:tp_ligando";
+/** @param {Player} p */
+function pendente(p) {
+  const k = p.getDynamicProperty(LIGANDO);
+  return typeof k === "string" ? tps.get(k) : undefined;
+}
 
 /** @param {Player} p @param {Tp} a @param {Tp} b */
 function ligar(p, a, b) {
@@ -165,8 +184,8 @@ function viajar(p, origem) {
   const destino = tps.get(origem.par);
   if (!destino) return p.onScreenDisplay.setActionBar("§cEste teleportador não está ligado a outro.");
   const custo = distancia(origem, destino);
-  if (origem.fuel < custo)
-    return p.onScreenDisplay.setActionBar(`§cFalta Ender Fuel: precisa de ${custo}, tem ${origem.fuel}. Clique com pérolas do Ender no teleportador.`);
+  if (tanque(origem) < custo)
+    return p.onScreenDisplay.setActionBar(`§cFalta Ender Fuel: precisa de ${custo}, o par tem ${tanque(origem)}. Clique com pérolas do Ender no teleportador.`);
   if (viajando.has(p.id)) return;
   viajando.add(p.id);
 
@@ -229,7 +248,7 @@ function chegar(p, origem, destino, custo) {
   // ainda dá? (alguém pode ter quebrado ou gasto o fuel durante a animação)
   if (!tps.has(chaveDe(origem)) || origem.par !== chaveDe(destino) || !tps.has(chaveDe(destino)))
     return p.onScreenDisplay.setActionBar("§cO par foi desfeito durante o teleporte.");
-  if (origem.fuel < custo) return p.onScreenDisplay.setActionBar("§cFalta Ender Fuel.");
+  if (tanque(origem) < custo) return p.onScreenDisplay.setActionBar("§cFalta Ender Fuel.");
   const dim = world.getDimension(destino.dim);
   const alvo = { x: destino.x + 0.5, y: destino.y + 1, z: destino.z + 0.5 };
   const lugar = { dimension: dim, rotation: p.getRotation() };
@@ -253,8 +272,7 @@ function chegar(p, origem, destino, custo) {
     p.teleport(alvo, lugar);
     system.runTimeout(() => conferirChegada(p, origem, destino, custo), 20);
   }
-  origem.fuel -= custo;
-  salvar(origem);
+  gastar(origem, custo);
   efeitoChegada(p);
 }
 
@@ -298,16 +316,28 @@ function efeitoChegada(p) {
 async function menu(p, t) {
   const outro = tps.get(t.par);
   const tem = contarPerolas(p);
-  const linhas = [`§lEnder Fuel:§r ${t.fuel} §7(≈ ${perolas(t.fuel)} pérolas; cada pérola = ${ENDER_FUEL_POR_PEROLA})`, ``];
+  const fuel = tanque(t);
+  const linhas = [`§lEnder Fuel do par:§r ${fuel} §7(≈ ${perolas(fuel)} pérolas; cada pérola = ${ENDER_FUEL_POR_PEROLA})`, ``];
   if (outro) {
     const d = distancia(t, outro);
-    linhas.push(`§lLigado a:§r ${nomeDe(outro)}`, `§lDistância:§r ${d} blocos = ${d} de fuel por viagem`, `§lViagens com o tanque:§r ${Math.floor(t.fuel / Math.max(1, d))}`);
-  } else linhas.push("§7Ainda sem par. Use \"Ligar com outro\" e depois clique no outro teleportador.");
+    linhas.push(`§lLigado a:§r ${nomeDe(outro)}`, `§lDistância:§r ${d} blocos = ${d} de fuel por viagem`, `§lViagens com o tanque:§r ${Math.floor(fuel / Math.max(1, d))}`, "§7O fuel serve para ir e voltar (é do par).");
+  } else linhas.push("§7Ainda sem par. Use \"Ligar com outro\" e depois clique no outro teleportador (sem pressa).");
+  const esperando = pendente(p);
+  if (esperando && esperando !== t) linhas.push("", `§eLigação pendente: ${nomeDe(esperando)} (${esperando.dim === t.dim ? `${distancia(esperando, t)} blocos daqui` : "outra dimensão"})`);
   linhas.push("", "§7Clique com pérolas do Ender na mão para colocar uma de cada vez.");
 
   const f = new ActionFormData().title(`🌀 ${t.nome || "Teleportador"}`).body(linhas.join("\n"));
   /** @type {(() => unknown)[]} */
   const acoes = [];
+  if (esperando && esperando !== t) {
+    f.button(`🔗 Ligar com ${nomeDe(esperando)}`);
+    acoes.push(() => {
+      p.setDynamicProperty(LIGANDO, undefined);
+      if (esperando.dim !== t.dim) return p.onScreenDisplay.setActionBar("§cSó dá para ligar teleportadores na mesma dimensão.");
+      if (!tps.has(chaveDe(esperando))) return p.onScreenDisplay.setActionBar("§cO primeiro teleportador não existe mais.");
+      ligar(p, esperando, t);
+    });
+  }
   if (outro) {
     f.button(`🌀 Teleportar (${distancia(t, outro)} de fuel)`, "textures/items/ender_pearl");
     acoes.push(() => viajar(p, t));
@@ -316,11 +346,19 @@ async function menu(p, t) {
     f.button(`⛽ Colocar todas as pérolas (${tem} = ${tem * ENDER_FUEL_POR_PEROLA} de fuel)`);
     acoes.push(() => abastecer(p, t, tem));
   }
-  f.button(outro ? "🔗 Ligar com outro (troca o par)" : "🔗 Ligar com outro");
-  acoes.push(() => {
-    ligando.set(p.id, { k: chaveDe(t), ate: system.currentTick + 20 * 60 });
-    p.onScreenDisplay.setActionBar("§eAgora clique no outro teleportador (tem 1 minuto).");
-  });
+  if (esperando === t) {
+    f.button("✖ Cancelar a ligação");
+    acoes.push(() => {
+      p.setDynamicProperty(LIGANDO, undefined);
+      p.onScreenDisplay.setActionBar("§7Ligação cancelada.");
+    });
+  } else {
+    f.button(outro ? "🔗 Ligar com outro (troca o par)" : "🔗 Ligar com outro");
+    acoes.push(() => {
+      p.setDynamicProperty(LIGANDO, chaveDe(t));
+      p.onScreenDisplay.setActionBar("§eAgora vá até o outro teleportador (sem pressa) e clique nele.");
+    });
+  }
   f.button("✏ Dar um nome");
   acoes.push(() => renomear(p, t));
   if (outro) {
@@ -367,16 +405,6 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
   const comPerola = ev.itemStack?.typeId === PEROLA;
   system.run(() => {
     const t = tps.get(chave(dim.id, b)) ?? novo(dim, b);
-    // terminando de ligar
-    const l = ligando.get(p.id);
-    if (l && system.currentTick <= l.ate) {
-      ligando.delete(p.id);
-      const a = tps.get(l.k);
-      if (!a) return p.onScreenDisplay.setActionBar("§cO primeiro teleportador não existe mais.");
-      if (a === t) return p.onScreenDisplay.setActionBar("§7Ligação cancelada (é o mesmo teleportador).");
-      if (a.dim !== t.dim) return p.onScreenDisplay.setActionBar("§cSó dá para ligar teleportadores na mesma dimensão.");
-      return ligar(p, a, t);
-    }
     if (comPerola) return abastecer(p, t, 1);
     menu(p, t);
   });

@@ -11,7 +11,7 @@ import { world, system, BlockPermutation } from "@minecraft/server";
 // ---------------------------------------------------------------------
 
 /** Até onde (em blocos) a tocha segura os monstros. Uma tocha comum: uns 13. */
-const ALCANCE = 40;
+const ALCANCE = 50;
 
 const TOCHA = "fizzi:tocha";
 const LISTA = "fizzi:tochas";
@@ -144,21 +144,41 @@ system.run(() => {
   if (!tochas.size) carregar();
 });
 
-world.afterEvents.playerPlaceBlock.subscribe((ev) => {
-  if (ev.block.typeId !== TOCHA) return;
-  const b = ev.block.location;
+/** Tocha nova no mundo: guarda e acende as luzes em volta. @param {import("@minecraft/server").Block} bloco */
+function nova(bloco) {
+  const b = bloco.location;
+  const k = chave(bloco.dimension.id, b);
   /** @type {Tocha} */
-  const t = { dim: ev.dimension.id, x: b.x, y: b.y, z: b.z, luzes: [] };
-  tochas.set(chave(t.dim, t), t);
+  const t = tochas.get(k) ?? { dim: bloco.dimension.id, x: b.x, y: b.y, z: b.z, luzes: [] };
+  tochas.set(k, t);
   salvarLista();
   acender(t);
-  ev.player.onScreenDisplay.setActionBar(`§eTocha Fizzi acesa: ilumina até ${ALCANCE} blocos em volta.`);
+  // avisa quem está perto (para dar para conferir que acendeu)
+  for (const p of bloco.dimension.getPlayers({ location: { x: b.x + 0.5, y: b.y, z: b.z + 0.5 }, maxDistance: 8 }))
+    p.onScreenDisplay.setActionBar(`§eTocha Fizzi acesa: ${t.luzes.length} luzes invisíveis, até ${ALCANCE} blocos em volta.`);
+}
+
+/** @param {import("@minecraft/server").Dimension} dim @param {V3} b */
+function quebrou(dim, b) {
+  const t = tochas.get(chave(dim.id, b));
+  if (t) apagar(t);
+}
+
+// o componente do próprio bloco avisa quando ele é colocado (de qualquer jeito: mão, item, comando) e quebrado
+system.beforeEvents.startup.subscribe((ev) => {
+  ev.blockComponentRegistry.registerCustomComponent("fizzi:tocha_luz", {
+    onPlace: (e) => system.run(() => nova(e.block)),
+    onPlayerBreak: (e) => quebrou(e.dimension, e.block.location),
+  });
+});
+
+// reserva: o evento do jogador colocando o bloco
+world.afterEvents.playerPlaceBlock.subscribe((ev) => {
+  if (ev.block.typeId === TOCHA && !tochas.has(chave(ev.dimension.id, ev.block.location))) nova(ev.block);
 });
 
 world.afterEvents.playerBreakBlock.subscribe((ev) => {
-  if (ev.brokenBlockPermutation.type.id !== TOCHA) return;
-  const t = tochas.get(chave(ev.dimension.id, ev.block.location));
-  if (t) apagar(t);
+  if (ev.brokenBlockPermutation.type.id === TOCHA) quebrou(ev.dimension, ev.block.location);
 });
 
 // a cada 3 s: tocha que sumiu sem ser quebrada (explosão, bloco de apoio quebrado) apaga as luzes; luz que sumiu

@@ -30,6 +30,7 @@ const ICONES: Record<string, string> = {
   carrinho: 'textures/items/minecart_normal',
   tocha: 'textures/blocks/torch_on',
   teleportador: 'textures/items/ender_pearl',
+  anjo: 'textures/blocks/crying_obsidian',
   holograma: 'textures/blocks/glass',
 };
 

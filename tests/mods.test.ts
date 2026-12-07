@@ -11,6 +11,7 @@ import { carregador } from '../src/mods/carregador';
 import { carrinho } from '../src/mods/carrinho';
 import { tocha } from '../src/mods/tocha';
 import { teleportador } from '../src/mods/teleportador';
+import { anjo, texturaAnjo, UV } from '../src/mods/anjo';
 import { dadosDoGuia } from '../src/mods/guia';
 import { VERSOES, defaults, packVersion, setConst, zipAddon, zipPack, type PackOut } from '../src/mods/packs';
 const build = (v: Parameters<NonNullable<typeof lenhador.build>>[0]) => lenhador.build!(v) as PackOut[];
@@ -258,6 +259,9 @@ describe('mods', () => {
     expect(bloco.description.identifier).toBe('fizzi:tocha');
     expect(bloco.description.traits['minecraft:placement_position'].enabled_states).toEqual(['minecraft:block_face']);
     expect(bloco.components['minecraft:light_emission']).toBe(15);
+    expect(bloco.components['fizzi:tocha_luz']).toEqual({});
+    expect(strFromU8(bp.files['scripts/main.js'])).toContain('registerCustomComponent("fizzi:tocha_luz"');
+    expect(defaults(tocha).ALCANCE).toBe(50);
     expect(bloco.components['minecraft:placement_filter'].conditions[0].allowed_faces).toEqual(['up', 'side']);
     const geos = j(rp.files, 'models/blocks/fizzi_tocha.geo.json')['minecraft:geometry'].map((g: { description: { identifier: string } }) => g.description.identifier);
     expect(geos).toEqual(['geometry.fizzi_tocha', 'geometry.fizzi_tocha_parede']);
@@ -286,6 +290,9 @@ describe('mods', () => {
     const js = strFromU8(bp.files['scripts/main.js']);
     expect(js).toContain('const ENDER_FUEL_POR_PEROLA = 300;');
     expect(js).toContain('const ESPERA_SEGUNDOS = 3;');
+    expect(js).not.toContain('20 * 60'); // ligar não tem prazo
+    expect(js).toContain('fizzi:tp_ligando');
+    expect(js).toContain('const tanque = ');
     expect(js).toContain('ActionFormData');
     expect(defaults(teleportador).ENDER_FUEL_POR_PEROLA).toBe(250);
     const m = j(bp.files, 'manifest.json');
@@ -294,5 +301,56 @@ describe('mods', () => {
     // a Quarry não cava o teleportador (perderia o fuel)
     const [qb] = quarry.build!(defaults(quarry)) as PackOut[];
     expect(strFromU8(qb.files['scripts/main.js'])).toContain('"fizzi:teleportador"');
+  });
+
+  it('Anjo de Pedra: não morre, trava e solta por evento, caça só jogadores (dono também), poses e grito, altar', () => {
+    const [bp, rp] = anjo.build!({ ...defaults(anjo), DISTANCIA: 60, MAX_ALTARES: 3 }) as PackOut[];
+    const j = (f: Record<string, Uint8Array>, k: string) => JSON.parse(strFromU8(f[k]));
+    const ent = j(bp.files, 'entities/anjo_pedra.json')['minecraft:entity'];
+    expect(ent.description.identifier).toBe('fizzi:anjo_pedra');
+    expect(ent.components['minecraft:damage_sensor'].triggers[0]).toEqual({ cause: 'all', deals_damage: 'no' });
+    expect(ent.components['minecraft:home'].restriction_radius).toBe(60);
+    expect(ent.events['fizzi:congelar'].add.component_groups).toEqual(['fizzi:congelado']);
+    expect(ent.events['fizzi:soltar'].add.component_groups).toEqual(['fizzi:solto']);
+    expect(ent.component_groups['fizzi:congelado']['minecraft:movement'].value).toBe(0);
+    // só jogadores, sem exceção para o dono
+    const alvos = ent.component_groups['fizzi:solto']['minecraft:behavior.nearest_attackable_target'].entity_types;
+    expect(alvos).toEqual([{ filters: { test: 'is_family', subject: 'other', value: 'player' }, max_dist: 40 }]);
+    expect(JSON.stringify(ent)).not.toContain('monster');
+    expect(JSON.stringify(ent)).not.toContain('dono');
+    const js = strFromU8(bp.files['scripts/main.js']);
+    expect(js).not.toContain('POUPA_DONO');
+    for (const medo of ['camera.fade', 'mob.warden.heartbeat', 'darkness', 'dig.stone', 'ambient.cave']) expect(js).toContain(medo);
+    // rosto de grito na pose de ataque
+    const rc = j(rp.files, 'render_controllers/fizzi_anjo.render_controllers.json').render_controllers['controller.render.fizzi_anjo'];
+    expect(rc.textures[0]).toContain("q.property('fizzi:pose') == 2");
+    expect(png16(rp.files['textures/entity/fizzi_anjo_grito.png'])).toEqual([64, 64]);
+    expect(js).toContain('const DISTANCIA = 60;');
+    expect(js).toContain('const MAX_ALTARES = 3;');
+    expect(js).toContain('getBlockFromRay');
+    const r = j(bp.files, 'recipes/altar_anjo.json')['minecraft:recipe_shaped'];
+    expect(r.pattern).toEqual(['SCS', 'SDS', 'SSS']);
+    expect(r.key.C).toEqual({ item: 'minecraft:crying_obsidian' });
+    // visual: geometria, poses que existem nos ossos do modelo, propriedades que o cliente lê
+    const geo = j(rp.files, 'models/entity/fizzi_anjo.geo.json')['minecraft:geometry'][0];
+    const ossos = new Set(geo.bones.map((b: { name: string }) => b.name));
+    const anims = j(rp.files, 'animations/fizzi_anjo.animation.json').animations;
+    for (const a of Object.values(anims) as { bones: Record<string, unknown> }[]) for (const b of Object.keys(a.bones)) expect(ossos.has(b)).toBe(true);
+    const cli = j(rp.files, 'entity/fizzi_anjo.entity.json')['minecraft:client_entity'].description;
+    expect(cli.geometry.default).toBe(geo.description.identifier);
+    expect(cli.render_controllers).toEqual(['controller.render.fizzi_anjo']);
+    for (const nome of Object.values(cli.animations) as string[]) expect(anims[nome]).toBeTruthy();
+    expect(Object.keys(ent.description.properties)).toEqual(['fizzi:pose', 'fizzi:nasceu']);
+    // nenhuma região de UV passa da textura 64×64
+    for (const { uv, tam } of Object.values(UV)) {
+      const [w, h, d] = tam;
+      expect(uv[0] + 2 * d + 2 * w).toBeLessThanOrEqual(64);
+      expect(uv[1] + d + h).toBeLessThanOrEqual(64);
+    }
+    expect(png16(rp.files['textures/entity/fizzi_anjo.png'])).toEqual([64, 64]);
+    expect(texturaAnjo().length).toBeGreaterThan(100);
+    for (const t of ['lado', 'topo']) expect(png16(rp.files[`textures/blocks/fizzi_altar_anjo_${t}.png`])).toEqual([16, 16]);
+    const [qb] = quarry.build!(defaults(quarry)) as PackOut[];
+    expect(strFromU8(qb.files['scripts/main.js'])).toContain('"fizzi:altar_anjo"');
   });
 });

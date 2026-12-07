@@ -61,6 +61,7 @@ const PROTEGIDOS = new Set([
   BLOCO,
   "minecraft:bedrock",
   "fizzi:teleportador",
+  "fizzi:altar_anjo",
   "minecraft:barrier",
   "minecraft:mob_spawner",
   "minecraft:trial_spawner",

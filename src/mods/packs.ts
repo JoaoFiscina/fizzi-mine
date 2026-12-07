@@ -48,15 +48,16 @@ export const VERSOES: Record<string, number> = {
   replantio: 1,
   arrumar: 2,
   mochila: 2,
-  quarry: 2,
+  quarry: 3,
   chunkloader: 1,
   carregador: 2,
   carrinho: 1,
-  tocha: 1,
-  teleportador: 1,
+  tocha: 2,
+  teleportador: 2,
+  anjo: 1,
   holograma: 1,
   // o guia fala de todos os mods: suba ele também quando o texto ou o craft de outro mod mudar
-  guia: 3,
+  guia: 4,
 };
 
 /**
