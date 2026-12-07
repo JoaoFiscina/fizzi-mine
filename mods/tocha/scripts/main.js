@@ -38,14 +38,21 @@ const GRADE = (() => {
   return pts;
 })();
 
-/** Bloco de luz invisível nível 15 (nome novo do jogo, com o antigo de reserva). */
-const LUZ = (() => {
+/**
+ * Bloco de luz invisível nível 15 (nome novo do jogo, com o antigo de reserva). Só é buscado na hora de usar: na API
+ * 2.0 o jogo não deixa buscar blocos enquanto o script ainda está carregando (o script inteiro parava).
+ * @type {import("@minecraft/server").BlockPermutation | undefined}
+ */
+let luz;
+function LUZ() {
+  if (luz) return luz;
   try {
-    return BlockPermutation.resolve("minecraft:light_block_15");
+    luz = BlockPermutation.resolve("minecraft:light_block_15");
   } catch {
-    return BlockPermutation.resolve("minecraft:light_block", { block_light_level: 15 });
+    luz = BlockPermutation.resolve("minecraft:light_block", { block_light_level: 15 });
   }
-})();
+  return luz;
+}
 const ehLuz = (/** @type {string} */ id) => id.startsWith("minecraft:light_block");
 
 // ---------------------------------------------------------------------
@@ -103,7 +110,7 @@ function acender(t) {
         if (!b) break; // fora da área carregada: tenta depois
         if (ehLuz(b.typeId)) break; // já tem luz de outra tocha aqui
         if (!b.isAir) continue;
-        b.setPermutation(LUZ);
+        b.setPermutation(LUZ());
         luzes.push(p);
         break;
       } catch {

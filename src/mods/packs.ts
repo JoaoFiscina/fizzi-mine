@@ -52,12 +52,12 @@ export const VERSOES: Record<string, number> = {
   chunkloader: 1,
   carregador: 2,
   carrinho: 1,
-  tocha: 2,
+  tocha: 3,
   teleportador: 2,
-  anjo: 1,
+  anjo: 2,
   holograma: 1,
   // o guia fala de todos os mods: suba ele também quando o texto ou o craft de outro mod mudar
-  guia: 4,
+  guia: 5,
 };
 
 /**
