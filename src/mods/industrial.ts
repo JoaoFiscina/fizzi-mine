@@ -1,6 +1,6 @@
 // Mod "Fizzi Fornalha Industrial": máquina que funde sozinha o que está no baú da esquerda e guarda no baú da direita.
 // O combustível é interno (1 de combustível = 1 item fundido) e os upgrades (ferro reforçado, ouro com blaze, diamante com
-// redstone) a deixam 3x, 4,5x e 6x mais rápida. O combustível guardado sai como "Combustível Concentrado" (16 cada).
+// redstone) a deixam de 3x (sem upgrade) até 10x mais rápida. O combustível guardado sai como "Combustível Concentrado" (16 cada).
 // Pacote de comportamento (bloco, itens, receitas, script) + pacote de recursos (texturas).
 // O código do jogo fica em mods/industrial/scripts/main.js.
 
@@ -33,9 +33,9 @@ export interface Upgrade {
 }
 
 export const UPGRADES: Upgrade[] = [
-  { nivel: 1, id: 'fizzi:industrial_upgrade_1', arquivo: 'industrial_upgrade_1', nome: 'Upgrade Industrial de Ferro Reforçado (3x)', placa: [205, 205, 212], borda: [70, 40, 110], detalhe: [38, 18, 62] },
-  { nivel: 2, id: 'fizzi:industrial_upgrade_2', arquivo: 'industrial_upgrade_2', nome: 'Upgrade Industrial de Ouro com Blaze (4,5x)', placa: [250, 210, 60], borda: [215, 120, 20], detalhe: [255, 245, 150] },
-  { nivel: 3, id: 'fizzi:industrial_upgrade_3', arquivo: 'industrial_upgrade_3', nome: 'Upgrade Industrial de Diamante com Redstone (6x)', placa: [90, 230, 240], borda: [190, 30, 30], detalhe: [255, 90, 70] },
+  { nivel: 1, id: 'fizzi:industrial_upgrade_1', arquivo: 'industrial_upgrade_1', nome: 'Upgrade Industrial de Ferro Reforçado (4,5x)', placa: [205, 205, 212], borda: [70, 40, 110], detalhe: [38, 18, 62] },
+  { nivel: 2, id: 'fizzi:industrial_upgrade_2', arquivo: 'industrial_upgrade_2', nome: 'Upgrade Industrial de Ouro com Blaze (8x)', placa: [250, 210, 60], borda: [215, 120, 20], detalhe: [255, 245, 150] },
+  { nivel: 3, id: 'fizzi:industrial_upgrade_3', arquivo: 'industrial_upgrade_3', nome: 'Upgrade Industrial de Diamante com Redstone (10x)', placa: [90, 230, 240], borda: [190, 30, 30], detalhe: [255, 90, 70] },
 ];
 
 // ---------- texturas (16x16) ----------
@@ -268,14 +268,14 @@ export const industrial: ModDef = {
   id: 'industrial',
   icon: '🏭',
   name: 'Fizzi Fornalha Industrial',
-  description: 'Máquina que funde sozinha tudo o que está no baú da esquerda e guarda no baú da direita, com combustível interno e 3 upgrades de velocidade (3x, 4,5x e 6x).',
+  description: 'Máquina que funde sozinha tudo o que está no baú da esquerda e guarda no baú da direita, com combustível interno e 3 upgrades de velocidade (de 3x, sem upgrade, até 10x).',
   features: [
     'Craft: 1 bloco de ferro, 5 barras de ferro, 2 funis e 1 fornalha.',
     'Coloque um baú à esquerda (entrada) e outro à direita (saída), vistos de frente para a máquina: a face com a boca da fornalha, com a faixa azul à esquerda e a laranja à direita. Aceita baú, baú armadilhado e barril.',
-    'Clique nela para abrir o menu: converta o combustível da mão (qualquer um que queime), retire o combustível guardado ou instale um upgrade.',
-    'Cada 1 de combustível funde 1 item, em qualquer velocidade. Aceita todos os combustíveis do jogo (carvão vale 8, bloco de carvão 80, balde de lava 100, madeira e derivados, barcos, bambu...). Sem upgrade ela funde na velocidade de uma fornalha comum.',
+    'Clique nela para abrir o menu: converta o combustível da mão (qualquer um que queime), retire o combustível guardado ou instale um upgrade. Agachado, clique nela com o upgrade na mão para instalar direto.',
+    'Cada 1 de combustível funde 1 item, em qualquer velocidade. Aceita todos os combustíveis do jogo (carvão vale 8, bloco de carvão 80, balde de lava 100, madeira e derivados, barcos, bambu...). Sem upgrade ela já funde 3x mais rápido que uma fornalha comum.',
     'Retirar combustível devolve Combustível Concentrado (16 cada), que só ela aceita de volta: nada se perde e ninguém troca madeira por carvão. Ele não tem craft.',
-    'Upgrades (cada um leva o anterior no meio): ferro reforçado com obsidiana 3x, ouro com blaze 4,5x, diamante com redstone 6x.',
+    'Upgrades (cada um leva o anterior no meio): ferro reforçado com obsidiana 4,5x, ouro com blaze 8x, diamante com redstone 10x.',
     'Funde o que está na tabela do mod (minérios, comida, areia, pedra, troncos...). Só trabalha com o chunk carregado (alguém por perto ou um Fizzi Chunk Loader). Não gera XP.',
   ],
   addon: true,

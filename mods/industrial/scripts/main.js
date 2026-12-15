@@ -5,7 +5,8 @@
 // Combustível: clique na máquina e converta o combustível da mão em "combustível" interno. Cada 1 de combustível funde
 // 1 item, seja qual for a velocidade (o upgrade dá tempo, não economia). O botão "Retirar" devolve o combustível guardado
 // como Combustível Concentrado (16 cada), que só esta máquina aceita de volta: nada se perde e ninguém troca madeira por carvão.
-// Upgrades (ferro reforçado 3x, ouro com blaze 4,5x, diamante com redstone 6x) entram pelo mesmo menu.
+// Velocidade: 3x sem upgrade; upgrades de ferro reforçado 4,5x, ouro com blaze 8x e diamante com redstone 10x (em relação à
+// fornalha comum). Instale pelo menu ou agachado e clicando na máquina com o upgrade na mão.
 // Só trabalha com o chunk carregado (alguém por perto ou um Fizzi Chunk Loader). Não gera XP.
 
 import { world, system, ItemStack, GameMode } from "@minecraft/server";
@@ -32,10 +33,10 @@ const BAUS = new Set(["minecraft:chest", "minecraft:trapped_chest", "minecraft:b
 
 /** @type {{ nome: string, mult: number, item: string }[]} */
 const NIVEIS = [
-  { nome: "sem upgrade", mult: 1, item: "" },
-  { nome: "Ferro reforçado", mult: 3, item: "fizzi:industrial_upgrade_1" },
-  { nome: "Ouro com blaze", mult: 4.5, item: "fizzi:industrial_upgrade_2" },
-  { nome: "Diamante com redstone", mult: 6, item: "fizzi:industrial_upgrade_3" },
+  { nome: "sem upgrade", mult: 3, item: "" },
+  { nome: "Ferro reforçado", mult: 4.5, item: "fizzi:industrial_upgrade_1" },
+  { nome: "Ouro com blaze", mult: 8, item: "fizzi:industrial_upgrade_2" },
+  { nome: "Diamante com redstone", mult: 10, item: "fizzi:industrial_upgrade_3" },
 ];
 const fmt = (/** @type {number} */ n) => String(Math.round(n * 10) / 10).replace(".", ",");
 
@@ -350,8 +351,32 @@ function darItem(p, id, n) {
     const lote = Math.min(64, n);
     n -= lote;
     const pilha = new ItemStack(id, lote);
-    const sobra = inv?.addItem(pilha) ?? pilha;
+    // addItem devolve o que NÃO coube (ou nada, se coube tudo): só esse resto cai no chão
+    const sobra = inv ? inv.addItem(pilha) : pilha;
     if (sobra) p.dimension.spawnItem(sobra, p.location);
+  }
+}
+
+/**
+ * Tira `n` itens de um espaço e confere no inventário se saiu mesmo. O combustível/upgrade só vale DEPOIS de isto dar
+ * certo: se o jogo falhar no meio, o jogador perde o item, nunca ganha de graça.
+ * @param {Container} inv @param {number} slot @param {string} id @param {number} n
+ */
+function consumir(inv, slot, id, n) {
+  try {
+    const it = inv.getItem(slot);
+    if (!it || it.typeId !== id || it.amount < n) return false;
+    const resto = it.amount - n;
+    if (resto <= 0) {
+      inv.setItem(slot, undefined);
+    } else {
+      it.amount = resto;
+      inv.setItem(slot, it);
+    }
+    const depois = inv.getItem(slot);
+    return (depois && depois.typeId === id ? depois.amount : 0) === resto;
+  } catch {
+    return false;
   }
 }
 
@@ -361,18 +386,15 @@ function converterMao(p, t) {
   const slot = p.selectedSlotIndex;
   const it = inv?.getItem(slot);
   if (!inv || !it) return "§cSegure o combustível na mão e abra de novo.";
-  const v = queima(it.typeId);
+  const id = it.typeId;
+  const v = queima(id);
   if (!v) return "§cEsse item não queima.";
   const cabe = Math.floor((LIMITE_COMBUSTIVEL * TICKS_POR_ITEM - t.fuel) / v);
   const n = Math.min(it.amount, cabe);
   if (n <= 0) return "§cO tanque está cheio.";
+  if (!consumir(inv, slot, id, n)) return "§cNão consegui tirar o item da sua mão. Nada foi convertido.";
   t.fuel += n * v;
-  if (it.typeId === "minecraft:lava_bucket") inv.setItem(slot, new ItemStack("minecraft:bucket", 1));
-  else if (n >= it.amount) inv.setItem(slot, undefined);
-  else {
-    it.amount -= n;
-    inv.setItem(slot, it);
-  }
+  if (id === "minecraft:lava_bucket") darItem(p, "minecraft:bucket", n);
   return `§a+${fmt((n * v) / TICKS_POR_ITEM)} de combustível (guardado: ${fmt(t.fuel / TICKS_POR_ITEM)}).`;
 }
 
@@ -380,36 +402,42 @@ function converterMao(p, t) {
 function retirar(p, t) {
   const n = Math.floor(t.fuel / (COMBUSTIVEL_CONCENTRADO * TICKS_POR_ITEM));
   if (n <= 0) return `§cPrecisa de pelo menos ${COMBUSTIVEL_CONCENTRADO} de combustível guardado.`;
-  t.fuel -= n * COMBUSTIVEL_CONCENTRADO * TICKS_POR_ITEM;
+  t.fuel -= n * COMBUSTIVEL_CONCENTRADO * TICKS_POR_ITEM; // primeiro tira do tanque, depois entrega
   darItem(p, CONCENTRADO, n);
   return `§aRetirou ${n} Combustível Concentrado (sobrou ${fmt(t.fuel / TICKS_POR_ITEM)}).`;
 }
 
-/** Instala o melhor upgrade do inventário (se for melhor que o instalado) e devolve o antigo. @param {Player} p @param {Maquina} t */
-function instalarUpgrade(p, t) {
+/**
+ * Instala um upgrade e devolve o antigo. `daMao`: usa o que está na mão; senão, o melhor do inventário (se for melhor que o instalado).
+ * @param {Player} p @param {Maquina} t @param {boolean} [daMao]
+ */
+function instalarUpgrade(p, t, daMao = false) {
   const inv = p.getComponent("minecraft:inventory")?.container;
   if (!inv) return "§cNão consegui ler o seu inventário.";
+  const nivelDe = (/** @type {string} */ id) => NIVEIS.findIndex((x) => x.item !== "" && x.item === id);
   let melhor = -1;
   let slot = -1;
-  for (let i = 0; i < inv.size; i++) {
-    const it = inv.getItem(i);
-    if (!it) continue;
-    const n = NIVEIS.findIndex((x) => x.item !== "" && x.item === it.typeId);
-    if (n > melhor) {
-      melhor = n;
-      slot = i;
+  if (daMao) {
+    slot = p.selectedSlotIndex;
+    const it = inv.getItem(slot);
+    melhor = it ? nivelDe(it.typeId) : -1;
+  } else {
+    for (let i = 0; i < inv.size; i++) {
+      const it = inv.getItem(i);
+      if (!it) continue;
+      const n = nivelDe(it.typeId);
+      if (n > melhor) {
+        melhor = n;
+        slot = i;
+      }
     }
   }
-  if (melhor <= t.nivel) return "§cVocê não tem no inventário um upgrade melhor que o instalado.";
-  const it = inv.getItem(slot);
-  if (it) {
-    if (it.amount > 1) {
-      it.amount -= 1;
-      inv.setItem(slot, it);
-    } else {
-      inv.setItem(slot, undefined);
-    }
+  if (melhor <= t.nivel) {
+    return daMao
+      ? `§cEsse upgrade não é melhor que o instalado (${NIVEIS[t.nivel].nome}, ${fmt(NIVEIS[t.nivel].mult)}x).`
+      : "§cVocê não tem no inventário um upgrade melhor que o instalado.";
   }
+  if (!consumir(inv, slot, NIVEIS[melhor].item, 1)) return "§cNão consegui tirar o upgrade do inventário. Nada foi instalado.";
   if (t.nivel > 0) darItem(p, NIVEIS[t.nivel].item, 1);
   t.nivel = melhor;
   return `§aUpgrade instalado: ${NIVEIS[melhor].nome} (${fmt(NIVEIS[melhor].mult)}x).`;
@@ -454,7 +482,7 @@ function corpo(k, t, aviso) {
     `§lEntrada (esquerda):§r ${esqTxt}`,
     `§lSaída (direita):§r ${dirTxt}`,
     ``,
-    `§7Coloque o combustível na mão e use o primeiro botão.`,
+    `§7Coloque o combustível na mão e use o primeiro botão. Para instalar um upgrade, agache e clique na máquina com ele na mão.`,
   ].join("\n");
 }
 
@@ -511,12 +539,27 @@ system.runInterval(() => {
 
 // clicar abre o menu (agachado, o clique continua colocando blocos)
 world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
-  if (ev.block.typeId !== BLOCO || ev.player.isSneaking) return;
-  ev.cancel = true;
-  if (!ev.isFirstEvent) return;
+  if (ev.block.typeId !== BLOCO) return;
   const p = ev.player;
   const dim = ev.block.dimension;
   const b = { x: ev.block.x, y: ev.block.y, z: ev.block.z };
+  if (p.isSneaking) {
+    // agachado com um upgrade na mão: instala direto, sem abrir o menu
+    const naMao = ev.itemStack?.typeId;
+    if (!naMao || !NIVEIS.some((x) => x.item !== "" && x.item === naMao)) return;
+    ev.cancel = true;
+    if (!ev.isFirstEvent) return;
+    system.run(() => {
+      const a = achar(dim, b);
+      if (!a) return;
+      const aviso = instalarUpgrade(p, a.t, true);
+      salvar(a.k, a.t);
+      p.onScreenDisplay.setActionBar(aviso);
+    });
+    return;
+  }
+  ev.cancel = true;
+  if (!ev.isFirstEvent) return;
   system.run(() => {
     const a = achar(dim, b);
     if (a) menu(p, a.k).catch(() => {}); // o jogador pode sair do jogo com o menu aberto

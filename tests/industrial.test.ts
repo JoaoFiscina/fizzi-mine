@@ -270,9 +270,9 @@ describe('Fizzi Fornalha Industrial: script', () => {
     // o baú da esquerda é de fato o de entrada: o item sai de lá e chega no outro
     await abastecer(c, 'minecraft:coal', 1);
     c.esq.setItem(0, new Item('minecraft:iron_ore', 4));
-    passar(400);
-    expect(c.dir.total('minecraft:iron_ingot')).toBe(2);
-    expect(c.esq.total('minecraft:iron_ore')).toBe(2);
+    passar(200); // 3x: 3 itens
+    expect(c.dir.total('minecraft:iron_ingot')).toBe(3);
+    expect(c.esq.total('minecraft:iron_ore')).toBe(1);
   });
 
   it('clicar abre o menu (sem agachar) e agachado deixa o clique normal', async () => {
@@ -333,13 +333,13 @@ describe('Fizzi Fornalha Industrial: script', () => {
     }
   });
 
-  it('sem upgrade funde na velocidade da fornalha comum, e cada 1 de combustível funde 1 item', async () => {
+  it('sem upgrade já funde 3x mais rápido que a fornalha comum, e cada 1 de combustível funde 1 item', async () => {
     const c = await cena();
     await abastecer(c, 'minecraft:coal', 1); // 8 de combustível
     c.esq.setItem(0, new Item('minecraft:iron_ore', 20));
-    passar(200);
-    expect(c.dir.total('minecraft:iron_ingot')).toBe(1);
-    passar(1400); // 1600 ticks no total = 8 itens; o combustível acaba
+    passar(200); // 200 ticks × 3 = 3 itens
+    expect(c.dir.total('minecraft:iron_ingot')).toBe(3);
+    passar(340); // 540 ticks no total: os 8 itens do combustível; ele acaba
     expect(c.dir.total('minecraft:iron_ingot')).toBe(8);
     expect(c.esq.total('minecraft:iron_ore')).toBe(12);
     passar(1000);
@@ -348,9 +348,9 @@ describe('Fizzi Fornalha Industrial: script', () => {
   });
 
   it.each([
-    [1, 3],
-    [2, 4.5],
-    [3, 6],
+    [1, 4.5],
+    [2, 8],
+    [3, 10],
   ])('upgrade %i: %fx mais rápido, gastando o mesmo combustível por item', async (nivel, mult) => {
     const c = await cena();
     c.mochila.setItem(5, new Item(UPGRADES[nivel - 1].id, 1));
@@ -361,6 +361,98 @@ describe('Fizzi Fornalha Industrial: script', () => {
     passar(1600 / mult + 20);
     expect(c.dir.total('minecraft:iron_ingot')).toBe(8);
     expect(registroDe().fuel).toBe(0);
+  });
+
+  it('agachado com o upgrade na mão: instala direto, gasta 1, devolve o antigo e não abre o menu', async () => {
+    const c = await cena();
+    c.jogador.isSneaking = true;
+    const clicar = (item: any) => {
+      const ev = { isFirstEvent: true, block: c.maquina, player: c.jogador, itemStack: item, cancel: false };
+      jogo.handlers.interact(ev);
+      return ev;
+    };
+    c.mochila.setItem(0, new Item(UPGRADES[0].id, 2));
+    let ev = clicar(c.mochila.getItem(0));
+    expect(ev.cancel).toBe(true);
+    expect(registroDe().nivel).toBe(1);
+    expect(c.mochila.getItem(0).amount).toBe(1); // gastou só 1
+    expect(c.barra.at(-1)).toContain('Upgrade instalado');
+    expect(jogo.formularios.corpos).toHaveLength(0); // não abriu o menu
+    // um igual não é gasto
+    ev = clicar(c.mochila.getItem(0));
+    expect(ev.cancel).toBe(true);
+    expect(c.mochila.getItem(0).amount).toBe(1);
+    expect(c.barra.at(-1)).toContain('não é melhor');
+    // um melhor sobe e devolve o antigo
+    c.mochila.setItem(1, new Item(UPGRADES[2].id, 1));
+    c.jogador.selectedSlotIndex = 1;
+    clicar(c.mochila.getItem(1));
+    expect(registroDe().nivel).toBe(3);
+    expect(c.mochila.getItem(1)).toBeUndefined();
+    expect(c.mochila.total(UPGRADES[0].id)).toBe(2); // o antigo voltou (1 que sobrou + 1 devolvido)
+    // agachado com outra coisa na mão: o clique é normal
+    c.mochila.setItem(2, new Item('minecraft:dirt', 1));
+    expect(clicar(c.mochila.getItem(2)).cancel).toBe(false);
+    expect(clicar(undefined).cancel).toBe(false);
+    // em pé com o upgrade na mão: abre o menu, não instala sozinho
+    c.jogador.isSneaking = false;
+    c.jogador.selectedSlotIndex = 0;
+    jogo.formularios.respostas.push(3);
+    const em = clicar(c.mochila.getItem(0));
+    await esperar();
+    expect(em.cancel).toBe(true);
+    expect(jogo.formularios.corpos).toHaveLength(1);
+    expect(registroDe().nivel).toBe(3);
+  });
+
+  it('se o jogo não tirar o item da mão, o combustível e o upgrade NÃO valem (nunca duplica)', async () => {
+    const c = await cena();
+    c.mochila.setItem(0, new Item('minecraft:coal', 4));
+    const setItem = c.mochila.setItem;
+    c.mochila.setItem = () => {}; // o jogo ignora a troca
+    let r = await menu(c, 0);
+    expect(registroDe().fuel).toBe(0);
+    expect(r.corpos.at(-1)).toContain('Nada foi convertido');
+    c.mochila.setItem = () => {
+      throw new Error('falhou');
+    };
+    r = await menu(c, 0);
+    expect(registroDe().fuel).toBe(0);
+    c.mochila.setItem = setItem;
+    c.mochila.setItem(0, new Item(UPGRADES[0].id, 1));
+    c.mochila.setItem = () => {};
+    r = await menu(c, 2);
+    expect(registroDe().nivel).toBe(0);
+    expect(r.corpos.at(-1)).toContain('Nada foi instalado');
+  });
+
+  it('tirar e pôr combustível nunca cria nem some combustível (300 jogadas aleatórias)', async () => {
+    const c = await cena();
+    let semente = 12345;
+    const rnd = (n: number) => {
+      semente = (semente * 1103515245 + 12345) & 0x7fffffff;
+      return semente % n;
+    };
+    const combustiveis: [string, number][] = [
+      ['minecraft:coal', 1600], ['minecraft:oak_planks', 300], ['minecraft:lava_bucket', 20000], ['minecraft:stick', 100],
+      ['minecraft:blaze_rod', 2400], [CONCENTRADO, 3200], ['minecraft:coal_block', 16000],
+    ];
+    let esperado = 0;
+    for (let i = 0; i < 300; i++) {
+      if (rnd(3) === 0) {
+        const antes = c.mochila.total(CONCENTRADO) + c.soltos.filter((s) => s.typeId === CONCENTRADO).reduce((a, s) => a + s.amount, 0);
+        await menu(c, 1);
+        const depois = c.mochila.total(CONCENTRADO) + c.soltos.filter((s) => s.typeId === CONCENTRADO).reduce((a, s) => a + s.amount, 0);
+        esperado -= (depois - antes) * 3200;
+      } else {
+        const [id, v] = combustiveis[rnd(combustiveis.length)];
+        c.mochila.setItem(0, new Item(id, id === 'minecraft:lava_bucket' ? 1 : 1 + rnd(6)));
+        const antes = c.mochila.total(id);
+        await menu(c, 0);
+        esperado += (antes - c.mochila.total(id)) * v;
+      }
+      expect(registroDe().fuel, `jogada ${i}`).toBe(esperado);
+    }
   });
 
   it('não gasta nada sem baú, sem receita ou com a saída cheia', async () => {
@@ -411,6 +503,20 @@ describe('Fizzi Fornalha Industrial: script', () => {
     // o concentrado volta pelo menu e vale 16
     await abastecer(c, CONCENTRADO, 1);
     expect(registroDe().fuel).toBe(8 * 200 + 3200);
+  });
+
+  it('retirar NÃO solta nada no chão quando cabe no inventário (bug da duplicação); só o que não cabe cai', async () => {
+    const c = await cena();
+    await abastecer(c, 'minecraft:coal_block', 3); // 240 de combustível = 15 concentrados
+    await menu(c, 1);
+    expect(c.mochila.total(CONCENTRADO)).toBe(15);
+    expect(c.soltos).toHaveLength(0);
+    // inventário cheio: tudo cai no chão, uma vez só
+    await abastecer(c, 'minecraft:coal_block', 3); // mais 15 concentrados de combustível
+    for (let i = 0; i < 36; i++) c.mochila.setItem(i, new Item('minecraft:dirt', 64));
+    await menu(c, 1);
+    expect(c.mochila.total(CONCENTRADO)).toBe(0);
+    expect(c.soltos.reduce((a, s) => a + (s.typeId === CONCENTRADO ? s.amount : 0), 0)).toBe(15);
   });
 
   it('instalar upgrade: usa o melhor do inventário, devolve o antigo e recusa um pior', async () => {
@@ -486,7 +592,7 @@ describe('Fizzi Fornalha Industrial: script', () => {
     vi.resetModules();
     await carregarScript();
     c.esq.setItem(0, new Item('minecraft:iron_ore', 30));
-    passar(1600 / 3 + 20);
-    expect(c.dir.total('minecraft:iron_ingot')).toBe(8); // 3x, com o combustível guardado
+    passar(1600 / 4.5 + 20);
+    expect(c.dir.total('minecraft:iron_ingot')).toBe(8); // 4,5x, com o combustível guardado
   });
 });
