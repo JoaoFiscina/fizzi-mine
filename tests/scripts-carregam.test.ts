@@ -17,7 +17,7 @@ const recusa = (nome: string) => {
 const sinais = () => new Proxy({}, { get: () => ({ subscribe: () => () => {}, unsubscribe: () => {} }) });
 
 vi.mock('@minecraft/server', () => {
-  const nomes = ['BlockPermutation', 'ItemStack', 'ItemTypes', 'Player', 'StructureSaveMode', 'StructureRotation', 'GameMode', 'EquipmentSlot'];
+  const nomes = ['BlockPermutation', 'ItemStack', 'ItemTypes', 'Player', 'StructureSaveMode', 'StructureRotation', 'GameMode', 'EquipmentSlot', 'MolangVariableMap'];
   const mod: Record<string, unknown> = Object.fromEntries(nomes.map((n) => [n, recusa(n)]));
   const proibido = recusa('world');
   mod.world = new Proxy({}, { get: (_, k) => (k === 'afterEvents' || k === 'beforeEvents' ? sinais() : proibido) });

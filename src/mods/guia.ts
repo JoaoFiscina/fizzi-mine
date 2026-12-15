@@ -31,6 +31,7 @@ const ICONES: Record<string, string> = {
   tocha: 'textures/blocks/torch_on',
   teleportador: 'textures/items/ender_pearl',
   anjo: 'textures/blocks/crying_obsidian',
+  fornalha: 'textures/blocks/furnace_front_off',
   holograma: 'textures/blocks/glass',
 };
 
