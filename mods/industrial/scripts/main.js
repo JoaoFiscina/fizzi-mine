@@ -78,11 +78,34 @@ function receita(id) {
   return undefined;
 }
 
-/** Quantos ticks cada combustível queima. */
+/** Quantos ticks cada combustível queima (os mesmos valores do jogo; 200 ticks = 1 item fundido). */
 const COMBUSTIVEL = new Map([
-  ["coal", 1600], ["charcoal", 1600], ["coal_block", 16000], ["lava_bucket", 20000],
-  ["blaze_rod", 2400], ["dried_kelp_block", 4000], ["stick", 100], ["bamboo", 50], ["bowl", 100], ["ladder", 300],
+  ["lava_bucket", 20000], ["coal_block", 16000], ["dried_kelp_block", 4000], ["blaze_rod", 2400],
+  ["coal", 1600], ["charcoal", 1600],
+  ["bamboo", 50], ["scaffolding", 50],
+  ["stick", 100], ["bowl", 100], ["wooden_button", 100], ["mangrove_propagule", 100],
+  ["wooden_door", 200],
+  ["ladder", 300], ["crafting_table", 300], ["chest", 300], ["trapped_chest", 300], ["barrel", 300], ["bookshelf", 300],
+  ["chiseled_bookshelf", 300], ["lectern", 300], ["loom", 300], ["composter", 300], ["noteblock", 300], ["jukebox", 300],
+  ["daylight_detector", 300], ["cartography_table", 300], ["fletching_table", 300], ["smithing_table", 300],
+  ["bow", 300], ["fishing_rod", 300], ["banner", 300],
+  ["wooden_pressure_plate", 300], ["trapdoor", 300], ["fence_gate", 300],
+  ["bamboo_block", 300], ["stripped_bamboo_block", 300], ["bamboo_mosaic", 300], ["bamboo_mosaic_stairs", 300], ["bamboo_mosaic_slab", 150],
 ]);
+
+/** As madeiras do Overworld (as do Nether, crimson e warped, não queimam). */
+const MADEIRAS = "oak|spruce|birch|jungle|acacia|dark_oak|mangrove|cherry|pale_oak|poplar|bamboo";
+/** [padrão do id, ticks] para as variantes de cada madeira. @type {[RegExp, number][]} */
+const MADEIRA_REGRAS = [
+  [new RegExp(`^(stripped_)?(${MADEIRAS})_(log|wood)$`), 300],
+  [new RegExp(`^(${MADEIRAS})_(planks|stairs|trapdoor|fence|fence_gate|pressure_plate|shelf)$`), 300],
+  [new RegExp(`^(${MADEIRAS})_slab$`), 150],
+  [new RegExp(`^(${MADEIRAS})_(door|sign|hanging_sign)$`), 200],
+  [new RegExp(`^(${MADEIRAS})_button$`), 100],
+  [/_sapling$/, 100],
+  [/_(boat|chest_boat|raft|chest_raft)$/, 1200],
+  [/^wooden_(sword|pickaxe|axe|shovel|hoe)$/, 200],
+];
 
 /** Quantos ticks este item queima aqui (0 = não é combustível). @param {string} id */
 function queima(id) {
@@ -90,10 +113,7 @@ function queima(id) {
   const n = id.replace(/^minecraft:/, "");
   const v = COMBUSTIVEL.get(n);
   if (v) return v;
-  if (/_planks$/.test(n) && !/^(crimson|warped)_/.test(n)) return 300;
-  if (/_(log|wood)$/.test(n)) return 300;
-  if (/_sapling$/.test(n)) return 100;
-  if (/^wooden_(sword|pickaxe|axe|shovel|hoe)$/.test(n)) return 200;
+  for (const [padrao, ticks] of MADEIRA_REGRAS) if (padrao.test(n)) return ticks;
   return 0;
 }
 

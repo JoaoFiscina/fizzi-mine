@@ -55,11 +55,11 @@ export const VERSOES: Record<string, number> = {
   tocha: 3,
   teleportador: 2,
   anjo: 2,
-  fornalha: 1,
-  industrial: 1,
+  fornalha: 2,
+  industrial: 2,
   holograma: 1,
   // o guia fala de todos os mods: suba ele também quando o texto ou o craft de outro mod mudar
-  guia: 7,
+  guia: 8,
 };
 
 /**

@@ -187,7 +187,7 @@ async function abastecer(c: Cena, id: string, qtd: number) {
   return menu(c, 0);
 }
 
-const registroDe = () => JSON.parse(jogo.props.get('fi:o:10,64,10') as string);
+const registroDe = () => JSON.parse((jogo.props.get('fi:o:10,64,10') as string | undefined) ?? 'null');
 
 // ---------- o pacote ----------
 
@@ -238,12 +238,12 @@ describe('Fizzi Fornalha Industrial: pacote', () => {
     expect(r('industrial_upgrade_3').key).toMatchObject({ D: { item: 'minecraft:diamond' }, R: { item: 'minecraft:redstone_block' }, K: { item: UPGRADES[1].id } });
   });
 
-  it('manifest liga o pacote de recursos e o server-ui; versão V1; Guia V7; registrado e no Guia', () => {
+  it('manifest liga o pacote de recursos e o server-ui; Guia a partir da V7; registrado e no Guia', () => {
     const m = j(bp.files, 'manifest.json'), mr = j(rp.files, 'manifest.json');
     expect(m.dependencies).toContainEqual({ uuid: mr.header.uuid, version: mr.header.version });
     expect(m.dependencies).toContainEqual({ module_name: '@minecraft/server-ui', version: '2.0.0' });
-    expect(VERSOES.industrial).toBe(1);
-    expect(VERSOES.guia).toBe(7);
+    expect(VERSOES.industrial).toBeGreaterThanOrEqual(1);
+    expect(VERSOES.guia).toBeGreaterThanOrEqual(7);
     expect(MODS.some((x) => x.id === 'industrial')).toBe(true);
     const e = dadosDoGuia(MODS).find((x) => x.nome === 'Fizzi Fornalha Industrial')!;
     expect(e.crafts).toHaveLength(4);
@@ -307,6 +307,30 @@ describe('Fizzi Fornalha Industrial: script', () => {
     expect(registroDe().fuel).toBeLessThanOrEqual(10000 * 200);
     for (let i = 0; i < 3; i++) await abastecer(c, 'minecraft:coal_block', 64);
     expect(registroDe().fuel).toBeLessThanOrEqual(10000 * 200);
+  });
+
+  it('aceita todos os combustíveis do jogo (valores em ticks, como na fornalha comum)', async () => {
+    const casos: [string, number][] = [
+      ['minecraft:coal', 1600], ['minecraft:charcoal', 1600], ['minecraft:coal_block', 16000], ['minecraft:lava_bucket', 20000],
+      ['minecraft:blaze_rod', 2400], ['minecraft:dried_kelp_block', 4000], ['minecraft:stick', 100], ['minecraft:bamboo', 50],
+      ['minecraft:scaffolding', 50], ['minecraft:bowl', 100], ['minecraft:ladder', 300], ['minecraft:oak_planks', 300],
+      ['minecraft:crimson_planks', 0], ['minecraft:warped_stem', 0], ['minecraft:stripped_birch_log', 300], ['minecraft:cherry_wood', 300],
+      ['minecraft:poplar_planks', 300], ['minecraft:oak_slab', 150], ['minecraft:oak_stairs', 300], ['minecraft:oak_fence', 300],
+      ['minecraft:fence_gate', 300], ['minecraft:wooden_door', 200], ['minecraft:spruce_door', 200], ['minecraft:oak_sign', 200],
+      ['minecraft:oak_boat', 1200], ['minecraft:oak_chest_boat', 1200], ['minecraft:bamboo_raft', 1200], ['minecraft:acacia_sapling', 100],
+      ['minecraft:wooden_button', 100], ['minecraft:oak_button', 100], ['minecraft:wooden_pressure_plate', 300], ['minecraft:trapdoor', 300],
+      ['minecraft:chest', 300], ['minecraft:barrel', 300], ['minecraft:crafting_table', 300], ['minecraft:bookshelf', 300],
+      ['minecraft:noteblock', 300], ['minecraft:jukebox', 300], ['minecraft:bow', 300], ['minecraft:fishing_rod', 300],
+      ['minecraft:wooden_sword', 200], ['minecraft:bamboo_block', 300], ['minecraft:bamboo_mosaic_slab', 150],
+      ['minecraft:iron_ingot', 0], ['minecraft:stone_sword', 0], ['minecraft:oak_leaves', 0],
+    ];
+    const c = await cena();
+    for (const [id, ticks] of casos) {
+      const antes: number = registroDe()?.fuel ?? 0;
+      c.mochila.setItem(0, undefined);
+      await abastecer(c, id, 1);
+      expect(registroDe().fuel - antes, id).toBe(ticks);
+    }
   });
 
   it('sem upgrade funde na velocidade da fornalha comum, e cada 1 de combustível funde 1 item', async () => {

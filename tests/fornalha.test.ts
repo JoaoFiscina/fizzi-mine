@@ -197,13 +197,13 @@ describe('Fizzi Fornalha: pacote', () => {
     expect(JSON.stringify(k4)).not.toContain('netherite');
   });
 
-  it('manifest liga o pacote de recursos, opções entram no script, versão V1 e Guia a partir da V6', () => {
+  it('manifest liga o pacote de recursos, opções entram no script, versão e Guia a partir da V6', () => {
     const m = j(bp.files, 'manifest.json'), mr = j(rp.files, 'manifest.json');
     expect(m.dependencies).toContainEqual({ uuid: mr.header.uuid, version: mr.header.version });
     const js = strFromU8(bp.files['scripts/main.js']);
     expect(js).toContain('const MOSTRAR_NOME = false;');
     expect(js).toContain('const PARTICULAS = true;');
-    expect(VERSOES.fornalha).toBe(1);
+    expect(VERSOES.fornalha).toBeGreaterThanOrEqual(1);
     expect(VERSOES.guia).toBeGreaterThanOrEqual(6);
     expect(MODS.some((x) => x.id === 'fornalha')).toBe(true);
   });
@@ -302,6 +302,15 @@ describe('Fizzi Fornalha: script', () => {
     passar(2000);
     expect(c.fornalha.getItem(0).amount).toBe(1);
     expect(c.fornalha.getItem(2).amount).toBe(2);
+  });
+
+  it('qualquer combustível do jogo paga os extras (ex.: um barco = 6 itens)', async () => {
+    const c = await cena();
+    usarKit(c, 2);
+    carregarFornalha(c, ['minecraft:iron_ore', 40], ['minecraft:oak_boat', 1]);
+    passar(2400);
+    expect(c.fornalha.getItem(2).amount).toBe(6);
+    expect(c.fornalha.getItem(1)).toBeUndefined();
   });
 
   it('lava gasta o balde e devolve balde vazio; troncos viram carvão vegetal', async () => {

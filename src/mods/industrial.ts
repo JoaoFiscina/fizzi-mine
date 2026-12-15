@@ -273,7 +273,7 @@ export const industrial: ModDef = {
     'Craft: 1 bloco de ferro, 5 barras de ferro, 2 funis e 1 fornalha.',
     'Coloque um baú à esquerda (entrada) e outro à direita (saída), vistos de frente para a máquina: a face com a boca da fornalha, com a faixa azul à esquerda e a laranja à direita. Aceita baú, baú armadilhado e barril.',
     'Clique nela para abrir o menu: converta o combustível da mão (qualquer um que queime), retire o combustível guardado ou instale um upgrade.',
-    'Cada 1 de combustível funde 1 item, em qualquer velocidade. Carvão vale 8, bloco de carvão 80, balde de lava 100. Sem upgrade ela funde na velocidade de uma fornalha comum.',
+    'Cada 1 de combustível funde 1 item, em qualquer velocidade. Aceita todos os combustíveis do jogo (carvão vale 8, bloco de carvão 80, balde de lava 100, madeira e derivados, barcos, bambu...). Sem upgrade ela funde na velocidade de uma fornalha comum.',
     'Retirar combustível devolve Combustível Concentrado (16 cada), que só ela aceita de volta: nada se perde e ninguém troca madeira por carvão. Ele não tem craft.',
     'Upgrades (cada um leva o anterior no meio): ferro reforçado com obsidiana 3x, ouro com blaze 4,5x, diamante com redstone 6x.',
     'Funde o que está na tabela do mod (minérios, comida, areia, pedra, troncos...). Só trabalha com o chunk carregado (alguém por perto ou um Fizzi Chunk Loader). Não gera XP.',
