@@ -32,6 +32,7 @@ const ICONES: Record<string, string> = {
   teleportador: 'textures/items/ender_pearl',
   anjo: 'textures/blocks/crying_obsidian',
   fornalha: 'textures/blocks/furnace_front_off',
+  industrial: 'textures/blocks/blast_furnace_front_off',
   holograma: 'textures/blocks/glass',
 };
 

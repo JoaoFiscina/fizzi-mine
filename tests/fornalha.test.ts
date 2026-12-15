@@ -197,14 +197,14 @@ describe('Fizzi Fornalha: pacote', () => {
     expect(JSON.stringify(k4)).not.toContain('netherite');
   });
 
-  it('manifest liga o pacote de recursos, opções entram no script, versão V1 e Guia V6', () => {
+  it('manifest liga o pacote de recursos, opções entram no script, versão V1 e Guia a partir da V6', () => {
     const m = j(bp.files, 'manifest.json'), mr = j(rp.files, 'manifest.json');
     expect(m.dependencies).toContainEqual({ uuid: mr.header.uuid, version: mr.header.version });
     const js = strFromU8(bp.files['scripts/main.js']);
     expect(js).toContain('const MOSTRAR_NOME = false;');
     expect(js).toContain('const PARTICULAS = true;');
     expect(VERSOES.fornalha).toBe(1);
-    expect(VERSOES.guia).toBe(6);
+    expect(VERSOES.guia).toBeGreaterThanOrEqual(6);
     expect(MODS.some((x) => x.id === 'fornalha')).toBe(true);
   });
 

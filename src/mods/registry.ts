@@ -13,9 +13,10 @@ import { tocha } from './tocha';
 import { teleportador } from './teleportador';
 import { anjo } from './anjo';
 import { fornalha } from './fornalha';
+import { industrial } from './industrial';
 import { criarGuia } from './guia';
 import type { ModDef } from './packs';
 
 export const MODS: ModDef[] = [];
 const guia = criarGuia(() => MODS);
-MODS.push(guia, lenhador, replantio, arrumar, mochila, quarry, chunkloader, carregador, carrinho, tocha, teleportador, anjo, fornalha, holograma);
+MODS.push(guia, lenhador, replantio, arrumar, mochila, quarry, chunkloader, carregador, carrinho, tocha, teleportador, anjo, fornalha, industrial, holograma);
