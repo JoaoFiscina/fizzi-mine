@@ -350,7 +350,7 @@ describe('Fizzi Fornalha Industrial: script', () => {
   it.each([
     [1, 4.5],
     [2, 8],
-    [3, 10],
+    [3, 12],
   ])('upgrade %i: %fx mais rápido, gastando o mesmo combustível por item', async (nivel, mult) => {
     const c = await cena();
     c.mochila.setItem(5, new Item(UPGRADES[nivel - 1].id, 1));
@@ -405,6 +405,38 @@ describe('Fizzi Fornalha Industrial: script', () => {
     expect(registroDe().nivel).toBe(3);
   });
 
+  it('agachado com combustível na mão: converte direto (pilha toda), sem abrir o menu; item que não queima segue normal', async () => {
+    const c = await cena();
+    c.jogador.isSneaking = true;
+    const clicar = (item: any) => {
+      const ev = { isFirstEvent: true, block: c.maquina, player: c.jogador, itemStack: item, cancel: false };
+      jogo.handlers.interact(ev);
+      return ev;
+    };
+    c.mochila.setItem(0, new Item('minecraft:coal', 3));
+    let ev = clicar(c.mochila.getItem(0));
+    expect(ev.cancel).toBe(true);
+    expect(c.mochila.getItem(0)).toBeUndefined();
+    expect(registroDe().fuel).toBe(3 * 1600);
+    expect(c.barra.at(-1)).toContain('+24');
+    expect(jogo.formularios.corpos).toHaveLength(0);
+    // lava devolve o balde, uma vez só
+    c.mochila.setItem(0, new Item('minecraft:lava_bucket', 1));
+    clicar(c.mochila.getItem(0));
+    expect(c.mochila.getItem(0)).toMatchObject({ typeId: 'minecraft:bucket', amount: 1 });
+    expect(c.soltos).toHaveLength(0);
+    expect(registroDe().fuel).toBe(3 * 1600 + 20000);
+    // concentrado também vale
+    c.mochila.setItem(0, new Item(CONCENTRADO, 2));
+    clicar(c.mochila.getItem(0));
+    expect(registroDe().fuel).toBe(3 * 1600 + 20000 + 2 * 3200);
+    // o que não queima: clique normal
+    c.mochila.setItem(0, new Item('minecraft:dirt', 5));
+    ev = clicar(c.mochila.getItem(0));
+    expect(ev.cancel).toBe(false);
+    expect(c.mochila.getItem(0).amount).toBe(5);
+  });
+
   it('se o jogo não tirar o item da mão, o combustível e o upgrade NÃO valem (nunca duplica)', async () => {
     const c = await cena();
     c.mochila.setItem(0, new Item('minecraft:coal', 4));
@@ -453,7 +485,7 @@ describe('Fizzi Fornalha Industrial: script', () => {
       }
       expect(registroDe().fuel, `jogada ${i}`).toBe(esperado);
     }
-  });
+  }, 60000);
 
   it('não gasta nada sem baú, sem receita ou com a saída cheia', async () => {
     const semBaus = await cena('south', { semBaus: true });

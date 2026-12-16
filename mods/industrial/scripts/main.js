@@ -5,8 +5,9 @@
 // Combustível: clique na máquina e converta o combustível da mão em "combustível" interno. Cada 1 de combustível funde
 // 1 item, seja qual for a velocidade (o upgrade dá tempo, não economia). O botão "Retirar" devolve o combustível guardado
 // como Combustível Concentrado (16 cada), que só esta máquina aceita de volta: nada se perde e ninguém troca madeira por carvão.
-// Velocidade: 3x sem upgrade; upgrades de ferro reforçado 4,5x, ouro com blaze 8x e diamante com redstone 10x (em relação à
-// fornalha comum). Instale pelo menu ou agachado e clicando na máquina com o upgrade na mão.
+// Velocidade: 3x sem upgrade; upgrades de ferro reforçado 4,5x, ouro com blaze 8x e diamante com redstone 12x (em relação à
+// fornalha comum). Agachado, clique na máquina com um upgrade na mão para instalar, ou com combustível na mão para
+// converter (também há o menu).
 // Só trabalha com o chunk carregado (alguém por perto ou um Fizzi Chunk Loader). Não gera XP.
 
 import { world, system, ItemStack, GameMode } from "@minecraft/server";
@@ -36,7 +37,7 @@ const NIVEIS = [
   { nome: "sem upgrade", mult: 3, item: "" },
   { nome: "Ferro reforçado", mult: 4.5, item: "fizzi:industrial_upgrade_1" },
   { nome: "Ouro com blaze", mult: 8, item: "fizzi:industrial_upgrade_2" },
-  { nome: "Diamante com redstone", mult: 10, item: "fizzi:industrial_upgrade_3" },
+  { nome: "Diamante com redstone", mult: 12, item: "fizzi:industrial_upgrade_3" },
 ];
 const fmt = (/** @type {number} */ n) => String(Math.round(n * 10) / 10).replace(".", ",");
 
@@ -482,7 +483,7 @@ function corpo(k, t, aviso) {
     `§lEntrada (esquerda):§r ${esqTxt}`,
     `§lSaída (direita):§r ${dirTxt}`,
     ``,
-    `§7Coloque o combustível na mão e use o primeiro botão. Para instalar um upgrade, agache e clique na máquina com ele na mão.`,
+    `§7Coloque o combustível na mão e use o primeiro botão. Agachado, clique na máquina com um upgrade ou um combustível na mão para instalar/converter direto.`,
   ].join("\n");
 }
 
@@ -544,15 +545,17 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
   const dim = ev.block.dimension;
   const b = { x: ev.block.x, y: ev.block.y, z: ev.block.z };
   if (p.isSneaking) {
-    // agachado com um upgrade na mão: instala direto, sem abrir o menu
+    // agachado com um upgrade ou um combustível na mão: instala/converte direto, sem abrir o menu
     const naMao = ev.itemStack?.typeId;
-    if (!naMao || !NIVEIS.some((x) => x.item !== "" && x.item === naMao)) return;
+    if (!naMao) return;
+    const ehUpgrade = NIVEIS.some((x) => x.item !== "" && x.item === naMao);
+    if (!ehUpgrade && !queima(naMao)) return;
     ev.cancel = true;
     if (!ev.isFirstEvent) return;
     system.run(() => {
       const a = achar(dim, b);
       if (!a) return;
-      const aviso = instalarUpgrade(p, a.t, true);
+      const aviso = ehUpgrade ? instalarUpgrade(p, a.t, true) : converterMao(p, a.t);
       salvar(a.k, a.t);
       p.onScreenDisplay.setActionBar(aviso);
     });
