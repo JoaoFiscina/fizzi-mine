@@ -77,7 +77,7 @@ beforeEach(async () => {
 describe('Elevador (pacote)', () => {
   it('registrado, com versão, e o Guia sobe junto', () => {
     expect(MODS.some((m) => m.id === 'elevador')).toBe(true);
-    expect(VERSOES.elevador).toBe(2);
+    expect(VERSOES.elevador).toBe(3);
     expect(elevador.addon).toBe(true);
   });
 
@@ -149,8 +149,10 @@ describe('Elevador (viagem)', () => {
     const c = cena({ 10: BLOCO, 20: BLOCO });
     apertar(c.jogador, 'Jump');
     expect(c.teleportes).toEqual([[{ x: 0.4, y: 21, z: 0.6 }, { keepVelocity: false }]]);
-    expect(c.sons).toHaveLength(1);
-    expect(c.particulas).toHaveLength(1);
+    // som seco: estalo + toque abafado de lã, sem partículas
+    expect(c.sons.map((s) => s[0])).toEqual(['random.click', 'dig.cloth']);
+    expect(c.sons[0][2].pitch).toBeGreaterThan(1); // sobe: mais agudo
+    expect(c.particulas).toHaveLength(0);
   });
 
   it('agachar desce até o elevador de baixo', () => {

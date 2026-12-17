@@ -98,8 +98,9 @@ export function aoApertar(ev) {
   ultimaViagem.set(p.id, agora);
   const destino = { x: l.x, y: alvo + 1, z: l.z };
   p.teleport(destino, { keepVelocity: false });
-  dim.playSound("random.orb", destino, { volume: 0.5, pitch: sobe ? 1.3 : 0.8 });
-  dim.spawnParticle("minecraft:endrod", { x: destino.x, y: destino.y + 0.2, z: destino.z });
+  // som seco: um estalo curto (mais agudo ao subir, mais grave ao descer) e um toque abafado de lã
+  dim.playSound("random.click", destino, { volume: 0.8, pitch: sobe ? 1.4 : 0.9 });
+  dim.playSound("dig.cloth", destino, { volume: 0.4, pitch: sobe ? 1.1 : 0.9 });
 }
 
 world.afterEvents.playerButtonInput.subscribe(aoApertar, { buttons: [InputButton.Jump, InputButton.Sneak], state: ButtonState.Pressed });

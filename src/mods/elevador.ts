@@ -25,81 +25,66 @@ const CLARO: Cor = [0, 0, 0, 0];
 const grade = (f: (x: number, y: number) => string): string[] =>
   Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => f(x, y)).join(''));
 
-// Paleta "pedra encantada": roxo-azulado bem escuro, com brilho suave violeta e ciano.
-const MISTICO: Record<string, Cor> = {
-  o: [12, 10, 26],
-  d: [24, 20, 48],
-  m: [38, 32, 74],
-  l: [56, 48, 104],
-  e: [84, 72, 142],
-  p: [74, 58, 132],
-  v: [138, 108, 224],
-  c: [118, 214, 236],
-  w: [226, 242, 255],
+// Paleta "lã com ouro": marfim claro, moldura dourada e uma pérola do Ender verde-água.
+const LA_OURO: Record<string, Cor> = {
+  a: [244, 238, 224],
+  b: [230, 222, 204],
+  s: [208, 198, 176],
+  t: [190, 178, 154],
+  Y: [176, 132, 36],
+  y: [236, 196, 70],
+  g: [255, 238, 160],
+  d: [14, 84, 78],
+  p: [28, 134, 116],
+  q: [80, 214, 184],
+  w: [214, 255, 240],
 };
 
-/** Ruído fixo (sempre o mesmo desenho) para a pedra não ficar lisa. */
+/** Ruído fixo (sempre o mesmo desenho) para a lã não ficar lisa. */
 const sorteio = (x: number, y: number) => (Math.imul(x + 11, 73856093) ^ Math.imul(y + 7, 19349663)) >>> 0;
 
-/** Pedra escura com manchas suaves, borda mais escura e um fio de luz no canto de cima. */
-function pedra(x: number, y: number): string {
-  if (x === 0 || y === 0 || x === 15 || y === 15) return 'o';
-  if ((x === 1 && y < 14) || (y === 1 && x < 14)) return 'l';
-  if (x === 14 || y === 14) return 'd';
-  const r = sorteio(x, y) % 8;
-  return r === 0 ? 'l' : r < 3 ? 'd' : 'm';
+/** Lã: trama de pontos claros e médios, com fiozinhos mais escuros espalhados. */
+function la(x: number, y: number): string {
+  const r = sorteio(x, y) % 11;
+  if (r === 0) return 't';
+  if (r < 3) return 's';
+  return (x + y) % 2 === 0 ? 'a' : 'b';
 }
 
-/** Pequena runa: um ponto brilhante com um halo fraco em cruz. */
-function runa(x: number, y: number, cx: number, cy: number): string | undefined {
-  if (x === cx && y === cy) return 'v';
-  if (Math.abs(x - cx) + Math.abs(y - cy) === 1) return 'p';
+/** Moldura de ouro de 2 px com um rebite brilhante em cada canto. */
+function moldura(x: number, y: number): string | undefined {
+  const m = Math.min(x, y, 15 - x, 15 - y);
+  if (m === 0) return 'Y';
+  if (m === 1) return (x === 1 || x === 14) && (y === 1 || y === 14) ? 'g' : 'y';
   return undefined;
 }
 
-/** Lado: pedra encantada com um feixe de luz vertical bem suave no meio e quatro runas discretas. */
+/** Pérola do Ender (verde-água com brilho) presa num aro de ouro. */
+function perola(x: number, y: number, cx: number, cy: number, r: number): string | undefined {
+  const d = Math.hypot(x - cx, y - cy);
+  if (d > r + 1.5) return undefined;
+  if (d > r + 0.7) return 'y';
+  if (d > r) return 'Y';
+  const brilho = Math.hypot(x - (cx - r / 3), y - (cy - r / 3));
+  if (brilho < r / 3 + 0.4) return 'w';
+  if (brilho < r * 0.8) return 'q';
+  return d > r * 0.7 ? 'd' : 'p';
+}
+
+/** Lado: lã clara com moldura de ouro e uma pérola do Ender no centro. */
 export function texturaLado(): Uint8Array {
-  return pixelArt(
-    grade((x, y) => {
-      for (const [cx, cy] of [[3, 3], [12, 3], [3, 12], [12, 12]]) {
-        const r = runa(x, y, cx, cy);
-        if (r) return r;
-      }
-      const lateral = Math.abs(x - 7.5); // 0,5 .. 7,5
-      const vertical = Math.abs(y - 7.5) / 6.5;
-      const forca = (1 - Math.min(lateral / 2.1, 1)) * (1 - vertical * vertical);
-      if (y >= 2 && y <= 13 && forca > 0.08) return forca > 0.86 ? 'w' : forca > 0.6 ? 'c' : forca > 0.32 ? 'v' : 'p';
-      return pedra(x, y);
-    }),
-    MISTICO,
-  );
+  return pixelArt(grade((x, y) => moldura(x, y) ?? perola(x, y, 7.5, 7.5, 3.4) ?? la(x, y)), LA_OURO);
 }
 
-/** Topo: círculo de runa com uma seta de luz fina apontando para cima. */
+/** Topo: a pérola um pouco abaixo do centro e uma seta de ouro fina apontando para cima. */
 export function texturaTopo(): Uint8Array {
-  return pixelArt(
-    grade((x, y) => {
-      const d = Math.hypot(x - 7.5, y - 7.5);
-      const seta = new Set(['7,4', '8,4', '6,5', '9,5', '5,6', '10,6', '7,7', '8,7', '7,8', '8,8', '7,9', '8,9', '7,10', '8,10']);
-      if (seta.has(`${x},${y}`)) return y === 4 ? 'w' : y < 7 ? 'c' : 'v';
-      if (d > 5.4 && d < 6.4) return Math.abs(x - 7.5) < 1 || Math.abs(y - 7.5) < 1 ? 'v' : 'p'; // anel, com pontos nos 4 lados
-      if (d > 3.1 && d < 3.8 && (x + y) % 2 === 0) return 'p'; // anel interno pontilhado
-      return pedra(x, y);
-    }),
-    MISTICO,
-  );
+  const seta = new Set(['7,3', '8,3', '6,4', '9,4', '5,5', '10,5']);
+  return pixelArt(grade((x, y) => (seta.has(`${x},${y}`) ? 'y' : (moldura(x, y) ?? perola(x, y, 7.5, 9.5, 2.9) ?? la(x, y)))), LA_OURO);
 }
 
-/** Base: pedra escura com um anel apagado. */
+/** Base: só a lã com a moldura de ouro. */
 export function texturaBaixo(): Uint8Array {
-  return pixelArt(
-    grade((x, y) => {
-      const d = Math.hypot(x - 7.5, y - 7.5);
-      if (d > 5.4 && d < 6.2 && (x + y) % 3 === 0) return 'p';
-      return pedra(x, y);
-    }),
-    MISTICO,
-  );
+  return pixelArt(grade((x, y) => moldura(x, y) ?? la(x, y)), LA_OURO);
 }
 
 /** Bobina de Ender: fio de ouro enrolado em volta de uma pérola do Ender. */
