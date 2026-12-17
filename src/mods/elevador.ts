@@ -22,105 +22,85 @@ type Cor = [number, number, number, number?];
 
 const CLARO: Cor = [0, 0, 0, 0];
 
-const ACO: Record<string, Cor> = {
-  k: [24, 26, 32],
-  s: [70, 76, 88],
-  m: [112, 120, 136],
-  h: [160, 168, 184],
-  r: [205, 210, 220],
-  y: [240, 200, 70],
-  Y: [176, 132, 36],
-  g: [255, 242, 170],
-  w: [226, 222, 212],
-  v: [190, 184, 172],
-};
-
-const PORTA = 'wwwwv';
-const PORTA_E = PORTA; // 5 colunas da porta esquerda (a última mais escura, junto da fresta)
-const PORTA_D = [...PORTA].reverse().join(''); // espelhada na porta direita
-
-/** Lado: portas de elevador de lã entre uma moldura de aço, com friso dourado em cima e embaixo. */
-export function texturaLado(): Uint8Array {
-  const porta = `km${PORTA_E}kk${PORTA_D}mk`;
-  const rebite = `kr${PORTA_E}kk${PORTA_D}rk`;
-  return pixelArt(
-    [
-      'kkkkkkkkkkkkkkkk',
-      'khhhhhhhhhhhhhhk',
-      'khyyyyyyyyyyyyhk',
-      'khYYYYYYYYYYYYhk',
-      rebite,
-      porta,
-      porta,
-      porta,
-      porta,
-      porta,
-      porta,
-      porta,
-      rebite,
-      'khYYYYYYYYYYYYhk',
-      'khhhhhhhhhhhhhhk',
-      'kkkkkkkkkkkkkkkk',
-    ],
-    ACO,
-  );
-}
-
-/** Topo: placa de aço com uma seta dourada brilhante apontando para cima e rebites nos cantos. */
-export function texturaTopo(): Uint8Array {
-  const vazio = 'khmssssssssssmhk';
-  const haste = 'khmssssyyssssmhk';
-  return pixelArt(
-    [
-      'kkkkkkkkkkkkkkkk',
-      'khhhhhhhhhhhhhhk',
-      'khrmmmmmmmmmmrhk',
-      vazio,
-      'khmssssggssssmhk',
-      'khmsssyyyysssmhk',
-      'khmssyyyyyyssmhk',
-      'khmsyyyyyyyysmhk',
-      haste,
-      haste,
-      haste,
-      vazio,
-      vazio,
-      'khrmmmmmmmmmmrhk',
-      'khhhhhhhhhhhhhhk',
-      'kkkkkkkkkkkkkkkk',
-    ],
-    ACO,
-  );
-}
-
-/** Base: aço liso com rebites. */
-export function texturaBaixo(): Uint8Array {
-  const liso = 'khmssssssssssmhk';
-  return pixelArt(
-    [
-      'kkkkkkkkkkkkkkkk',
-      'khhhhhhhhhhhhhhk',
-      'khrmmmmmmmmmmrhk',
-      liso,
-      liso,
-      liso,
-      liso,
-      liso,
-      liso,
-      liso,
-      liso,
-      liso,
-      liso,
-      'khrmmmmmmmmmmrhk',
-      'khhhhhhhhhhhhhhk',
-      'kkkkkkkkkkkkkkkk',
-    ],
-    ACO,
-  );
-}
-
 const grade = (f: (x: number, y: number) => string): string[] =>
   Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => f(x, y)).join(''));
+
+// Paleta "pedra encantada": roxo-azulado bem escuro, com brilho suave violeta e ciano.
+const MISTICO: Record<string, Cor> = {
+  o: [12, 10, 26],
+  d: [24, 20, 48],
+  m: [38, 32, 74],
+  l: [56, 48, 104],
+  e: [84, 72, 142],
+  p: [74, 58, 132],
+  v: [138, 108, 224],
+  c: [118, 214, 236],
+  w: [226, 242, 255],
+};
+
+/** Ruído fixo (sempre o mesmo desenho) para a pedra não ficar lisa. */
+const sorteio = (x: number, y: number) => (Math.imul(x + 11, 73856093) ^ Math.imul(y + 7, 19349663)) >>> 0;
+
+/** Pedra escura com manchas suaves, borda mais escura e um fio de luz no canto de cima. */
+function pedra(x: number, y: number): string {
+  if (x === 0 || y === 0 || x === 15 || y === 15) return 'o';
+  if ((x === 1 && y < 14) || (y === 1 && x < 14)) return 'l';
+  if (x === 14 || y === 14) return 'd';
+  const r = sorteio(x, y) % 8;
+  return r === 0 ? 'l' : r < 3 ? 'd' : 'm';
+}
+
+/** Pequena runa: um ponto brilhante com um halo fraco em cruz. */
+function runa(x: number, y: number, cx: number, cy: number): string | undefined {
+  if (x === cx && y === cy) return 'v';
+  if (Math.abs(x - cx) + Math.abs(y - cy) === 1) return 'p';
+  return undefined;
+}
+
+/** Lado: pedra encantada com um feixe de luz vertical bem suave no meio e quatro runas discretas. */
+export function texturaLado(): Uint8Array {
+  return pixelArt(
+    grade((x, y) => {
+      for (const [cx, cy] of [[3, 3], [12, 3], [3, 12], [12, 12]]) {
+        const r = runa(x, y, cx, cy);
+        if (r) return r;
+      }
+      const lateral = Math.abs(x - 7.5); // 0,5 .. 7,5
+      const vertical = Math.abs(y - 7.5) / 6.5;
+      const forca = (1 - Math.min(lateral / 2.1, 1)) * (1 - vertical * vertical);
+      if (y >= 2 && y <= 13 && forca > 0.08) return forca > 0.86 ? 'w' : forca > 0.6 ? 'c' : forca > 0.32 ? 'v' : 'p';
+      return pedra(x, y);
+    }),
+    MISTICO,
+  );
+}
+
+/** Topo: círculo de runa com uma seta de luz fina apontando para cima. */
+export function texturaTopo(): Uint8Array {
+  return pixelArt(
+    grade((x, y) => {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      const seta = new Set(['7,4', '8,4', '6,5', '9,5', '5,6', '10,6', '7,7', '8,7', '7,8', '8,8', '7,9', '8,9', '7,10', '8,10']);
+      if (seta.has(`${x},${y}`)) return y === 4 ? 'w' : y < 7 ? 'c' : 'v';
+      if (d > 5.4 && d < 6.4) return Math.abs(x - 7.5) < 1 || Math.abs(y - 7.5) < 1 ? 'v' : 'p'; // anel, com pontos nos 4 lados
+      if (d > 3.1 && d < 3.8 && (x + y) % 2 === 0) return 'p'; // anel interno pontilhado
+      return pedra(x, y);
+    }),
+    MISTICO,
+  );
+}
+
+/** Base: pedra escura com um anel apagado. */
+export function texturaBaixo(): Uint8Array {
+  return pixelArt(
+    grade((x, y) => {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      if (d > 5.4 && d < 6.2 && (x + y) % 3 === 0) return 'p';
+      return pedra(x, y);
+    }),
+    MISTICO,
+  );
+}
 
 /** Bobina de Ender: fio de ouro enrolado em volta de uma pérola do Ender. */
 export function iconeBobina(): Uint8Array {

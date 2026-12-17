@@ -20,6 +20,9 @@ const COOLDOWN = 10;
 
 const BLOCO = "fizzi:elevador";
 
+/** Quanto o jogador já subiu quando o aperto do pulo chega ao script (um pulo comum sobe 0,42 no primeiro tick). */
+const ALTURA_PULO = 0.6;
+
 /** Além do ar, o que não atrapalha quem chega (o jogador atravessa ou fica por cima). */
 const PASSAVEIS = new Set([
   "minecraft:torch",
@@ -75,18 +78,20 @@ export function acharDestino(dim, pos, sobe, alcance = ALCANCE) {
 /** @param {import("@minecraft/server").PlayerButtonInputAfterEvent} ev */
 export function aoApertar(ev) {
   const p = ev.player;
-  if (!p.isOnGround) return; // ignora pulo duplo, voo e queda
+  const sobe = ev.button === InputButton.Jump;
+  // Ao agachar o jogador ainda está no chão. Ao pular, quando o evento chega ele já saiu do chão (isOnGround falso)
+  // e subiu um pouco: aceita até 0,6 bloco acima da face do elevador. Só não vale voando (criativo).
+  if (sobe ? p.isFlying : !p.isOnGround) return;
 
   const agora = system.currentTick;
   const antes = ultimaViagem.get(p.id);
   if (antes !== undefined && agora - antes < COOLDOWN) return;
 
   const l = p.location;
-  const pos = { x: Math.floor(l.x), y: Math.floor(l.y - 0.01), z: Math.floor(l.z) };
+  const pos = { x: Math.floor(l.x), y: Math.floor(l.y - (sobe ? ALTURA_PULO : 0.01)), z: Math.floor(l.z) };
   const dim = p.dimension;
   if (dim.getBlock(pos)?.typeId !== BLOCO) return;
 
-  const sobe = ev.button === InputButton.Jump;
   const alvo = acharDestino(dim, pos, sobe);
   if (alvo === undefined) return;
 

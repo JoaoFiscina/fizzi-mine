@@ -43,6 +43,7 @@ const MOD_VEL = "fizzi:modulo_velocidade";
 const MOD_EFI = "fizzi:modulo_eficiencia";
 const MOD_FORT = "fizzi:modulo_fortuna";
 const LISTA = "fizzi:quarries";
+const ULTIMA = "fizzi:quarry_ultima";
 
 /** Combustível: quantos carvões vale cada item (como na fornalha). */
 const COMBUSTIVEL = /** @type {Record<string, number>} */ ({
@@ -186,6 +187,37 @@ function nova(dim, b, dir) {
   salvar(q);
   salvarLista();
   return q;
+}
+
+/**
+ * Última configuração de mineração (modo, área, profundidade, direção) da Quarry que saiu do mundo: a próxima Quarry
+ * colocada já nasce com ela, para mudar a Quarry de lugar sem configurar tudo de novo. Não leva módulos nem progresso.
+ */
+function guardarUltima(/** @type {Quarry} */ q) {
+  world.setDynamicProperty(ULTIMA, JSON.stringify({ modo: q.modo ?? 0, larg: q.larg, comp: q.comp, alt: q.alt ?? 3, prof: q.prof, dir: q.dir }));
+}
+
+/** Aplica a última configuração guardada (se houver) a uma Quarry nova. Devolve se aplicou. @param {Quarry} q */
+function aplicarUltima(q) {
+  const s = world.getDynamicProperty(ULTIMA);
+  if (typeof s !== "string") return false;
+  try {
+    const c = JSON.parse(s);
+    const lim = (/** @type {unknown} */ v, /** @type {number} */ max, /** @type {number} */ padrao) => {
+      const n = Math.round(Number(v));
+      return Number.isFinite(n) ? Math.max(1, Math.min(max, n)) : padrao;
+    };
+    q.modo = c.modo === 1 ? 1 : 0;
+    q.larg = lim(c.larg, AREA_MAX, q.larg);
+    q.comp = lim(c.comp, AREA_MAX, q.comp);
+    q.alt = lim(c.alt, AREA_MAX, 3);
+    q.prof = lim(c.prof, PROFUNDIDADE_MAX, q.prof);
+    q.dir = ((Math.round(Number(c.dir)) || 0) % 4 + 4) % 4;
+    salvar(q);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -781,18 +813,40 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
 world.afterEvents.playerPlaceBlock.subscribe((ev) => {
   if (ev.block.typeId !== BLOCO) return;
   const q = nova(ev.dimension, ev.block.location, direcaoDoOlhar(ev.player));
+  const reaproveitou = aplicarUltima(q);
   mostrar(q, 10);
-  ev.player.onScreenDisplay.setActionBar("§aQuarry colocada! Encoste um baú nela e clique para configurar.");
+  ev.player.onScreenDisplay.setActionBar(
+    reaproveitou
+      ? "§aQuarry colocada com a última configuração (a área está marcada). Encoste um baú nela e ligue; clique para mudar."
+      : "§aQuarry colocada! Encoste um baú nela e clique para configurar.",
+  );
 });
 
-// quebrar a Quarry devolve os módulos
-world.afterEvents.playerBreakBlock.subscribe((ev) => {
-  if (ev.brokenBlockPermutation.type.id !== BLOCO) return;
-  const q = quarries.get(chave(ev.dimension.id, ev.block.location));
+/**
+ * A Quarry saiu do mundo (quebrada pelo jogador ou por explosão): guarda a configuração para a próxima Quarry colocada
+ * e solta os módulos instalados como itens.
+ * @param {Dimension} dim @param {V3} pos
+ */
+function aoQuebrar(dim, pos) {
+  const q = quarries.get(chave(dim.id, pos));
   if (!q) return;
+  guardarUltima(q);
   const onde = { x: q.x + 0.5, y: q.y + 0.5, z: q.z + 0.5 };
   for (const [id, n] of [[MOD_VEL, q.vel], [MOD_EFI, q.efi], [MOD_FORT, q.fort]]) {
-    if (n) ev.dimension.spawnItem(new ItemStack(String(id), Number(n)), onde);
+    const total = Number(n) || 0;
+    // um item de módulo empilha até 16: solta em pilhas inteiras, para nunca passar do limite da pilha
+    for (let resto = total; resto > 0; resto -= 16) dim.spawnItem(new ItemStack(String(id), Math.min(16, resto)), onde);
   }
   apagar(q);
+}
+
+// quebrar a Quarry devolve os módulos e guarda a configuração
+world.afterEvents.playerBreakBlock.subscribe((ev) => {
+  if (ev.brokenBlockPermutation.type.id !== BLOCO) return;
+  aoQuebrar(ev.dimension, ev.block.location);
+});
+
+world.afterEvents.blockExplode.subscribe((ev) => {
+  if (ev.explodedBlockPermutation.type.id !== BLOCO) return;
+  aoQuebrar(ev.dimension, ev.block.location);
 });

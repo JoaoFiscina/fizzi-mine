@@ -41,7 +41,7 @@ const MOD = 'elevador';
 const carregarScript = () => import(`../mods/${MOD}/scripts/main.js`);
 
 /** Coluna de blocos: mapa y -> typeId; o resto é ar. */
-function cena(blocos: Record<number, string>, noChao = true) {
+function cena(blocos: Record<number, string>, noChao = true, y = 11, voando = false) {
   const sons: any[] = [];
   const particulas: any[] = [];
   const dim: any = {
@@ -58,7 +58,8 @@ function cena(blocos: Record<number, string>, noChao = true) {
   const jogador: any = {
     id: 'j1',
     isOnGround: noChao,
-    location: { x: 0.4, y: 11, z: 0.6 }, // em pé em cima do bloco y=10
+    isFlying: voando,
+    location: { x: 0.4, y, z: 0.6 }, // em pé em cima do bloco y=10 (y=11)
     dimension: dim,
     teleport: (...a: any[]) => teleportes.push(a),
   };
@@ -76,7 +77,7 @@ beforeEach(async () => {
 describe('Elevador (pacote)', () => {
   it('registrado, com versão, e o Guia sobe junto', () => {
     expect(MODS.some((m) => m.id === 'elevador')).toBe(true);
-    expect(VERSOES.elevador).toBe(1);
+    expect(VERSOES.elevador).toBe(2);
     expect(elevador.addon).toBe(true);
   });
 
@@ -190,9 +191,21 @@ describe('Elevador (viagem)', () => {
     const fora = cena({ 5: BLOCO, 20: BLOCO }); // pisando no ar/outro bloco: nada embaixo dos pés
     apertar(fora.jogador, 'Jump');
     expect(fora.teleportes).toHaveLength(0);
-    const voando = cena({ 10: BLOCO, 20: BLOCO }, false);
+    const caindo = cena({ 10: BLOCO, 3: BLOCO }, false); // agachar no ar não vale
+    apertar(caindo.jogador, 'Sneak');
+    expect(caindo.teleportes).toHaveLength(0);
+    const voando = cena({ 10: BLOCO, 20: BLOCO }, false, 11, true); // voando no criativo não vale
     apertar(voando.jogador, 'Jump');
     expect(voando.teleportes).toHaveLength(0);
+  });
+
+  it('pular sobe mesmo com o jogador já fora do chão quando o evento chega (o caso real do jogo)', () => {
+    const logoAposPular = cena({ 10: BLOCO, 20: BLOCO }, false, 11.42);
+    apertar(logoAposPular.jogador, 'Jump');
+    expect(logoAposPular.teleportes[0][0].y).toBe(21);
+    const noAlto = cena({ 10: BLOCO, 20: BLOCO }, false, 12.2); // já no alto do pulo: não é mais "em cima do elevador"
+    apertar(noAlto.jogador, 'Jump');
+    expect(noAlto.teleportes).toHaveLength(0);
   });
 
   it('cooldown: a segunda viagem logo depois é ignorada; depois do tempo, vale; outro jogador não é afetado', () => {
