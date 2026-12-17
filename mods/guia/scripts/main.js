@@ -91,7 +91,9 @@ async function craft(p, e, c) {
   if (c.grade) {
     const cor = Object.fromEntries(c.legenda.map(([l], i) => [l, CORES[i % CORES.length]]));
     linhas.push("§lNa bancada de trabalho, nesta posição:§r", "");
-    for (const linha of c.grade) {
+    // receita de uma linha só (ex.: 3 ferros em linha): mostra no meio da grade
+    const linhasGrade = c.grade.length === 1 ? ["", c.grade[0], ""] : c.grade;
+    for (const linha of linhasGrade) {
       const celulas = [...linha.padEnd(3, " ")].map((l) => (l === " " ? "§8[ · ]" : `§8[ ${cor[l] ?? "§f"}§l${l}§r§8 ]`));
       linhas.push(`      ${celulas.join(" ")}§r`);
     }

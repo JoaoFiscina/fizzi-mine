@@ -34,6 +34,7 @@ const ICONES: Record<string, string> = {
   fornalha: 'textures/blocks/furnace_front_off',
   industrial: 'textures/blocks/blast_furnace_front_off',
   holograma: 'textures/blocks/glass',
+  elevador: 'textures/blocks/iron_block',
 };
 
 /** Nomes de itens do jogo que a lista geral não tem. */
@@ -56,6 +57,9 @@ const NOMES: Record<string, string> = {
   copper_ingot: 'Barra de cobre',
   ender_pearl: 'Pérola do Ender',
 };
+
+/** Nomes das tags de item usadas em receitas (qualquer item da família serve). */
+const TAGS: Record<string, string> = { 'minecraft:wool': 'Lã (qualquer cor)' };
 
 interface Craft {
   resultado: string;
@@ -124,9 +128,9 @@ export function dadosDoGuia(mods: ModDef[]): Entrada[] {
       if (shaped) {
         craft.grade = shaped.pattern;
         const usadas = new Set((shaped.pattern as string[]).join(''));
-        craft.legenda = Object.entries(shaped.key as Record<string, { item: string }>)
+        craft.legenda = Object.entries(shaped.key as Record<string, { item?: string; tag?: string }>)
           .filter(([l]) => usadas.has(l))
-          .map(([l, v]) => [l, nome(v.item)]);
+          .map(([l, v]) => [l, v.item ? nome(v.item) : (TAGS[v.tag ?? ''] ?? String(v.tag))]);
       } else {
         const conta = new Map<string, number>();
         for (const ing of shapeless.ingredients as { item: string; count?: number }[]) conta.set(ing.item, (conta.get(ing.item) ?? 0) + (ing.count ?? 1));

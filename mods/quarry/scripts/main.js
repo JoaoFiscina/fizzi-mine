@@ -78,6 +78,7 @@ const PROTEGIDOS = new Set([
   "minecraft:jigsaw",
   "minecraft:light_block",
   "fizzi:chunk_loader",
+  "fizzi:elevador",
 ]);
 
 /** Minérios que a fortuna dobra às vezes. */
